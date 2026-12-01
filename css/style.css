@@ -265,6 +265,10 @@ a{
   overflow: hidden;
 }
 
+/* auto-inserted blank pages before the back cover: plain white paper,
+   same as the blank pages printed in the report */
+.page.is-blank{ background: #fff; }
+
 .page img{
   display: block;
   width: 100%;
