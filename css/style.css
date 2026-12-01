@@ -232,7 +232,6 @@ a{
 }
 
 /* gutter: pages darken softly towards the spine, like a bound book */
-.page:not(.is-front-cover):not(.is-back-cover){ position: relative; }
 .page:not(.is-front-cover):not(.is-back-cover)::after{
   content: "";
   position: absolute;
@@ -249,6 +248,12 @@ a{
   left: 0;
   background: linear-gradient(to right, rgba(0, 0, 0, 0.24), rgba(0, 0, 0, 0.07) 35%, transparent);
 }
+/* Only the covers are "hard" pages. StPageFlip's hard-page shadows fall
+   on the empty half beside a closed book, so they read as a grey box
+   while the cover opens or closes. Soft-page shadows stay on. */
+.stf__hardShadow,
+.stf__hardInnerShadow{ display: none !important; }
+
 /* single-page (mobile): no spine in view */
 .is-portrait .page::after{ display: none; }
 
