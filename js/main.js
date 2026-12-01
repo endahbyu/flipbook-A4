@@ -61,7 +61,6 @@
   /* ============================================================
      INITIALIZE StPageFlip
      ============================================================ */
-  var RESERVED_H = 270;          // hero copy + toolbar + padding
   var PAGE_RATIO = 2481 / 3508;  // portrait page aspect ratio
 
   var settings = {
@@ -85,33 +84,51 @@
   // CSS clamp() equivalent — keeps the book fluid with min/max bounds
   function clamp(v, min, max) { return Math.max(min, Math.min(v, max)); }
 
+  var heroCopy = document.querySelector(".hero-copy");
+  var heroEl = document.getElementById("flipbook");
+  var toolbarEl = document.getElementById("toolbar");
+
+  function isFullscreen() {
+    return !!(document.fullscreenElement || document.webkitFullscreenElement) ||
+      document.documentElement.classList.contains("is-pseudo-fullscreen");
+  }
+
+  function px(el, prop) { return el ? parseFloat(getComputedStyle(el)[prop]) || 0 : 0; }
+
+  // Fit the book into the space that is really left on screen: the
+  // viewport minus the title, the toolbar and the paddings/gaps between
+  // them (measured, so CSS changes never leave the book too small).
   function computePageSize() {
-    var vw = window.innerWidth;
+    var vw = document.documentElement.clientWidth;
     var vh = window.innerHeight;
-    var isFs = !!(document.fullscreenElement || document.webkitFullscreenElement);
+    var fs = isFullscreen();
     var isMobile = window.matchMedia("(max-width: 760px)").matches; // phones: 1 page; tablets + desktop: spread
+    var wrap = document.getElementById("bookWrap");
 
-    if (isMobile) {
-      // single page fills the width fluidly (clamped); 82vw leaves room for the side arrows
-      var pageW = clamp(vw * 0.82, 220, 620);
-      var pageH = pageW / PAGE_RATIO;
-      var maxH = clamp(vh - 400, 300, 900);
-      if (pageH > maxH) {
-        pageH = maxH;
-        pageW = pageH * PAGE_RATIO;
-      }
-      return { width: Math.round(pageW), height: Math.round(pageH), single: true };
+    var chromeH = toolbarEl.offsetHeight + px(wrap, "rowGap");
+    if (fs) {
+      chromeH += px(wrap, "paddingTop") + px(wrap, "paddingBottom");
+    } else {
+      chromeH += heroCopy.offsetHeight + px(heroCopy, "marginBottom") +
+        px(heroEl, "paddingTop") + px(heroEl, "paddingBottom");
     }
+    var maxH = Math.max(240, vh - chromeH);
 
-    // desktop spread: fluid page width, clamped by width + height
-    var pageW = clamp(vw * (isFs ? 0.42 : 0.30), 240, isFs ? 900 : 520);
-    var pageH = pageW / PAGE_RATIO;
-    var availH = clamp(vh - (isFs ? 130 : RESERVED_H), 300, isFs ? 1400 : 900);
-    if (pageH > availH) {
-      pageH = availH;
+    var pageW, pageH;
+    if (isMobile) {
+      // phones: no side arrows (tap/swipe or the toolbar turn pages)
+      pageW = vw - 24;
+    } else {
+      var arrows = 2 * clamp(vw * 0.05, 44, 72);
+      pageW = (vw - arrows - 32) / 2;
+      pageW = Math.min(pageW, fs ? 1000 : 640);
+    }
+    pageH = pageW / PAGE_RATIO;
+    if (pageH > maxH) {
+      pageH = maxH;
       pageW = pageH * PAGE_RATIO;
     }
-    return { width: Math.round(pageW), height: Math.round(pageH) };
+    return { width: Math.round(pageW), height: Math.round(pageH), single: isMobile };
   }
 
   (function initSize() {
@@ -234,16 +251,127 @@
     soundToggle.hidden = true;
   }
 
-  pageFlip.on("flip", function (e) {
-    var to = e.data;
+  function onTurned(to) {
     loadAround(to);
-    var last = pageFlip.getPageCount() - 1;
-    var touchesCover = to === 0 || lastIndex === 0 || to === last || lastIndex === last;
-    if (sound) sound.play(touchesCover ? "open" : "forward");
+    if (to !== lastIndex) {
+      var last = pageFlip.getPageCount() - 1;
+      var touchesCover = to === 0 || lastIndex === 0 || to === last || lastIndex === last;
+      if (sound) sound.play(touchesCover ? "open" : "forward");
+    }
     lastIndex = to;
     updateMeta();
     applyBookTransform();
-  });
+  }
+  pageFlip.on("flip", function (e) { onTurned(e.data); });
+  /* ============================================================
+     PREVIOUS PAGE ON PHONES: THE SAME CURL AS NEXT, PLAYED BACKWARDS
+     (ported from the horizontal flipbook)
+     In single-page (portrait) mode StPageFlip turns back by sliding the
+     previous page in flat, with no fold or shading. Going back is the
+     forward turn reversed: step back one page underneath, then run that
+     page's forward curl from fully folded back to flat. Buttons, keys,
+     taps and drags all use it. The 2-page spread keeps StPageFlip's own
+     backward turn, which already curls properly.
+     ============================================================ */
+  var reverseDrag = null; // a backward drag in progress
+
+  function isSingle() { return pageFlip.getOrientation() === "portrait"; }
+
+  (function curlBackwards() {
+    var flip = pageFlip.getFlipController();
+
+    var nativePrev = flip.flipPrev.bind(flip);
+    flip.flipPrev = function (corner) {
+      if (!isSingle()) return nativePrev(corner);
+      var idx = pageFlip.getCurrentPageIndex();
+      if (idx <= 0 || this.getState() !== "read") return;
+      var rect = this.getBoundsRect();
+      loadAround(idx - 1);
+      pageFlip.turnToPage(idx - 1);
+      // the forward turn of page idx-1 starts at its right-hand corner
+      var at = { x: rect.left + 2 * rect.pageWidth - 10, y: corner === "bottom" ? rect.height - 2 : 1 };
+      if (!this.start(at)) { pageFlip.turnToPage(idx); return nativePrev(corner); }
+      this.setState("flipping");
+      var lift = rect.height / 10, bottom = this.calc.getCorner() === "bottom";
+      var folded = { x: -rect.pageWidth, y: bottom ? rect.height : 0 };
+      this.calc.calc(folded);
+      // reversed path; `false`: the page is already in place, no turn at the end
+      this.animateFlippingTo(folded, { x: rect.pageWidth - lift, y: bottom ? rect.height - lift : lift }, false);
+      onTurned(idx - 1);
+    };
+
+    // Dragging back (from the left half of the page): step back underneath
+    // and drive the previous page's forward curl in reverse, with the fold
+    // line under the finger (corner = 2 x pointer - page width).
+    var fold = flip.fold.bind(flip);
+    flip.fold = function (point) {
+      if (isSingle() && !reverseDrag && this.calc === null && this.getState() === "read") {
+        var book = this.render.convertToBook(point), idx = pageFlip.getCurrentPageIndex();
+        if (this.getDirectionByPoint(book) === 1) {
+          if (idx <= 0) return;
+          var rect = this.getBoundsRect();
+          loadAround(idx - 1);
+          pageFlip.turnToPage(idx - 1);
+          if (!this.start({ x: rect.left + 2 * rect.pageWidth - 10, y: book.y >= rect.height / 2 ? rect.height - 2 : 1 })) {
+            pageFlip.turnToPage(idx);
+            return;
+          }
+          reverseDrag = { from: idx };
+        }
+      }
+      if (reverseDrag) {
+        this.setState("user_fold");
+        var p = this.render.convertToPage(point), w = this.getBoundsRect().pageWidth;
+        this.do({ x: Math.max(-w, Math.min(w - 1, 2 * p.x - w)), y: p.y });
+        return;
+      }
+      return fold(point);
+    };
+
+    // Releasing a backward drag: past halfway (or a flick right) lays the
+    // previous page flat, otherwise it folds away again.
+    var stopMove = flip.stopMove.bind(flip);
+    flip.stopMove = function () {
+      if (!reverseDrag || this.calc === null) return stopMove();
+      var pos = this.calc.getPosition(), rect = this.getBoundsRect();
+      var y = this.calc.getCorner() === "bottom" ? rect.height : 0;
+      if (pos.x > 0) this.animateFlippingTo(pos, { x: rect.pageWidth, y: y }, false);
+      else this.animateFlippingTo(pos, { x: -rect.pageWidth, y: y }, true);
+    };
+    pageFlip.on("changeState", function (e) {
+      if (e.data === "read" && reverseDrag) {
+        reverseDrag = null;
+        onTurned(pageFlip.getCurrentPageIndex());
+      }
+    });
+
+    // A tap on the left half of the page goes back with the same curl.
+    var click = flip.flip.bind(flip);
+    flip.flip = function (point) {
+      if (isSingle()) {
+        var book = this.render.convertToBook(point), rect = this.getBoundsRect();
+        if (this.getState() === "read" && this.getDirectionByPoint(book) === 1) {
+          return this.flipPrev(book.y >= rect.height / 2 ? "bottom" : "top");
+        }
+      }
+      return click(point);
+    };
+  })();
+
+  // Jump to any page (contents, thumbnails, scrubber). Neighbouring pages
+  // turn normally. In single-page mode a longer jump goes straight to the
+  // page, like a link (as in the horizontal flipbook); the spread keeps
+  // StPageFlip's animated jump.
+  function jumpTo(index) {
+    var from = pageFlip.getCurrentPageIndex();
+    if (index === from) return;
+    loadAround(index);
+    if (index === from + 1) { pageFlip.flipNext("top"); return; }
+    if (index === from - 1) { pageFlip.flipPrev("bottom"); return; }
+    if (isSingle()) { pageFlip.turnToPage(index); onTurned(index); return; }
+    pageFlip.flip(index);
+  }
+
   function syncOrientation() {
     bookEl.classList.toggle("is-portrait", pageFlip.getOrientation() === "portrait");
   }
@@ -279,8 +407,7 @@
         '<span class="toc-title">' + page.title + "</span>" +
       "</span>";
     btn.addEventListener("click", function () {
-      loadAround(i);
-      pageFlip.flip(i);
+      jumpTo(i);
       closeToc();
     });
     li.appendChild(btn);
@@ -312,8 +439,7 @@
       (entry.page ? '<span class="toc-entry__page">' + entry.page + "</span>" : "");
     btn.firstChild.textContent = entry.title;
     btn.addEventListener("click", function () {
-      loadAround(idx);
-      pageFlip.flip(idx);
+      jumpTo(idx);
       closeToc();
     });
     outlineButtons.push(btn);
@@ -423,8 +549,7 @@
   scrubber.addEventListener("input", showPreview);
   scrubber.addEventListener("change", function () {
     hidePreview();
-    loadAround(Number(scrubber.value) - 1);
-    pageFlip.flip(Number(scrubber.value) - 1);
+    jumpTo(Number(scrubber.value) - 1);
    
   });
   scrubber.addEventListener("blur", hidePreview);
@@ -462,24 +587,55 @@
   /* ============================================================
      FULLSCREEN
      ============================================================ */
+  // Native fullscreen where the browser allows it on a page element
+  // (desktop, Android, iPad). iPhone Safari only allows it for video, so
+  // there the reader fills the screen itself ("pseudo" fullscreen): the
+  // book and the toolbar cover the page, everything else is hidden.
   var fullscreenButton = document.getElementById("fullscreenButton");
   var bookWrap = document.getElementById("bookWrap");
-  if (!bookWrap.requestFullscreen && !bookWrap.webkitRequestFullscreen) fullscreenButton.hidden = true;
+  var root = document.documentElement;
+
+  function nativeFsElement() { return document.fullscreenElement || document.webkitFullscreenElement; }
+
+  function syncFsButton() {
+    var on = isFullscreen();
+    fullscreenButton.setAttribute("aria-pressed", String(on));
+    fullscreenButton.setAttribute("aria-label", on ? "Exit fullscreen" : "Enter fullscreen");
+  }
+
+  function setPseudoFullscreen(on) {
+    root.classList.toggle("is-pseudo-fullscreen", on);
+    syncFsButton();
+    window.scrollTo(0, 0);
+    setTimeout(resizeBook, 60);
+  }
+
+  function enterFullscreen() {
+    var req = bookWrap.requestFullscreen || bookWrap.webkitRequestFullscreen;
+    if (!req) { setPseudoFullscreen(true); return; }
+    try {
+      var result = req.call(bookWrap);
+      if (result && result.catch) result.catch(function () { setPseudoFullscreen(true); });
+    } catch (e) {
+      setPseudoFullscreen(true);
+    }
+  }
+
+  function exitFullscreen() {
+    if (root.classList.contains("is-pseudo-fullscreen")) { setPseudoFullscreen(false); return; }
+    if (document.exitFullscreen) document.exitFullscreen();
+    else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+  }
 
   fullscreenButton.addEventListener("click", function () {
-    if (!document.fullscreenElement && !document.webkitFullscreenElement) {
-      var req = bookWrap.requestFullscreen ? bookWrap.requestFullscreen() : bookWrap.webkitRequestFullscreen();
-      if (req && req.catch) req.catch(function () {});
-    } else if (document.exitFullscreen) {
-      document.exitFullscreen();
-    } else if (document.webkitExitFullscreen) {
-      document.webkitExitFullscreen();
-    }
+    isFullscreen() ? exitFullscreen() : enterFullscreen();
   });
+  window.addEventListener("keydown", function (e) {
+    if (e.key === "Escape" && root.classList.contains("is-pseudo-fullscreen") && tocPanel.hidden) setPseudoFullscreen(false);
+  });
+
   function onFsChange() {
-    var isFs = !!(document.fullscreenElement || document.webkitFullscreenElement);
-    fullscreenButton.setAttribute("aria-pressed", String(isFs));
-    fullscreenButton.setAttribute("aria-label", isFs ? "Exit fullscreen" : "Enter fullscreen");
+    syncFsButton();
     setTimeout(resizeBook, 80);
   }
   document.addEventListener("fullscreenchange", onFsChange);

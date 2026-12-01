@@ -68,7 +68,8 @@ If the PDF changes, update the numbers there.
 - Realistic 3D page-flip (StPageFlip): inner pages bend like paper, front/back covers turn as stiff hard covers
 - Control bar: thumbnails · contents · prev · page scrubber (with preview) · next · zoom · sound · fullscreen
 - Page-turn sound (`assets/sounds/page-turn.mp3`), mute setting remembered per browser
-- Simple fullscreen: only the book and the control bar
+- Simple fullscreen: only the book and the control bar (on iPhone, where Safari has no element fullscreen, the reader covers the screen itself)
+- Phones: book sized to the real free space, previous page turns with the same curl as next (played backwards)
 - Responsive: 1 page on phones (≤ 760px), 2-page spread on tablet + desktop
 - Soft, realistic shadows: drop shadow under the book, fold shadow while turning, gutter shading at the spine
 - Front & back cover close on the outside (single page, centered)
