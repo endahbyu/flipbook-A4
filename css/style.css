@@ -216,6 +216,8 @@ a{
 }
 
 .stage{
+  position: relative;
+  z-index: 1; /* keep the turning page under the toolbar */
   width: 100%;
   display: flex;
   align-items: center;
@@ -267,7 +269,6 @@ a{
 #book{
   position: relative;
   z-index: 3;
-  filter: saturate(0.98) contrast(1.01);
   transform-origin: center center;
 }
 
@@ -279,6 +280,33 @@ a{
 .stf__block{
   perspective: 4000px !important;
 }
+
+/* soft drop shadow under the book; follows the visible pages, so a
+   closed cover gets a shadow only under itself */
+#book{
+  filter: drop-shadow(0 18px 30px rgba(24, 23, 20, 0.16)) drop-shadow(0 3px 6px rgba(24, 23, 20, 0.08));
+}
+
+/* gutter: pages darken softly towards the spine, like a bound book */
+.page:not(.is-front-cover):not(.is-back-cover){ position: relative; }
+.page:not(.is-front-cover):not(.is-back-cover)::after{
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 14%;
+  pointer-events: none;
+}
+.page.--left:not(.is-front-cover):not(.is-back-cover)::after{
+  right: 0;
+  background: linear-gradient(to left, rgba(0, 0, 0, 0.24), rgba(0, 0, 0, 0.07) 35%, transparent);
+}
+.page.--right:not(.is-front-cover):not(.is-back-cover)::after{
+  left: 0;
+  background: linear-gradient(to right, rgba(0, 0, 0, 0.24), rgba(0, 0, 0, 0.07) 35%, transparent);
+}
+/* single-page (mobile): no spine in view */
+.is-portrait .page::after{ display: none; }
 
 /* StPageFlip pages (HTML mode) */
 .page{

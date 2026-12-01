@@ -53,7 +53,8 @@ section titles are supplied.
 - Control bar: thumbnails · contents · prev · page scrubber (with preview) · next · zoom · sound · fullscreen
 - Page-turn sound (`assets/sounds/page-turn.mp3`), mute setting remembered per browser
 - Simple fullscreen: only the book and the control bar
-- Responsive: 1 page on mobile (portrait), 2-page spread on desktop
+- Responsive: 1 page on phones (≤ 760px), 2-page spread on tablet + desktop
+- Soft, realistic shadows: drop shadow under the book, fold shadow while turning, gutter shading at the spine
 - Front & back cover close on the outside (single page, centered)
 - Table of contents (clickable, slide-in panel)
 - Contents grid ("direct access" section)

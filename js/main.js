@@ -77,11 +77,11 @@
     maxWidth: 1000,
     minHeight: 240,
     maxHeight: 1273,
-    maxShadowOpacity: 0.3,
+    maxShadowOpacity: 0.45,  // depth of the fold and page-under shadows
     showCover: true,
     usePortrait: true,
-    drawShadow: false,
-    flippingTime: 900,
+    drawShadow: true,
+    flippingTime: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 300 : 850,
     mobileScrollSupport: false,
     disableFlipByClick: false,
     showPageCorners: false   // disable the corner "peel" hint on hover
@@ -94,7 +94,7 @@
     var vw = window.innerWidth;
     var vh = window.innerHeight;
     var isFs = !!(document.fullscreenElement || document.webkitFullscreenElement);
-    var isMobile = window.matchMedia("(max-width: 760px), (pointer: coarse)").matches;
+    var isMobile = window.matchMedia("(max-width: 760px)").matches; // phones: 1 page; tablets + desktop: spread
 
     if (isMobile) {
       // single page fills the width fluidly (clamped); 82vw leaves room for the side arrows
@@ -131,17 +131,25 @@
   // Covers keep StPageFlip's "hard" density: the front and back cover
   // swing as one stiff board, while inner pages bend like paper.
 
+  // Desktop always shows a 2-page spread, mobile always 1 page.
+  // StPageFlip picks the orientation from the block width (portrait when
+  // narrower than 2 pages), so pin the block to exactly 1 or 2 pages.
+  // It only sizes the block on init, so this also runs on every resize.
+  function sizeBlock(s) {
+    var w = s.width * (s.single ? 1 : 2) + "px";
+    bookEl.style.minWidth = w;
+    bookEl.style.maxWidth = w;
+    bookEl.style.minHeight = s.height + "px";
+  }
+  sizeBlock(computePageSize());
+  pageFlip.update();
+
   function resizeBook() {
     var s = computePageSize();
     var is = pageFlip.getSettings();
     is.width = is.minWidth = is.maxWidth = s.width;
     is.height = is.minHeight = is.maxHeight = s.height;
-    // StPageFlip only sizes its block on init; refresh it so the spread
-    // grows/shrinks with the window and with fullscreen.
-    var spread = s.single ? 1 : 2;
-    bookEl.style.minWidth = s.width * spread + "px";
-    bookEl.style.maxWidth = s.width * 2 + "px";
-    bookEl.style.minHeight = s.height + "px";
+    sizeBlock(s);
     pageFlip.update();
     applyBookTransform();
   }
@@ -222,7 +230,12 @@
     updateMeta();
     applyBookTransform();
   });
+  function syncOrientation() {
+    bookEl.classList.toggle("is-portrait", pageFlip.getOrientation() === "portrait");
+  }
+  syncOrientation();
   pageFlip.on("changeOrientation", function () {
+    syncOrientation();
     applyBookTransform();
   });
 
