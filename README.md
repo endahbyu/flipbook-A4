@@ -13,6 +13,7 @@ mcmc-flipbook/
 ├── js/
 │   ├── pages.js               # AUTO-GENERATED page manifest (run tools/scan-pages.py)
 │   ├── main.js                # flipbook logic (reads the manifest)
+│   ├── reader-sound.js        # page-turn sound (Web Audio)
 │   └── vendor/
 │       └── page-flip.browser.js   # StPageFlip library (v2.0.7, MIT)
 ├── tools/
@@ -48,7 +49,10 @@ TOC / contents titles are placeholder (`Page 01`, `Page 02`, …) until the fina
 section titles are supplied.
 
 ## Features
-- Realistic 3D page-flip (StPageFlip), soft/paper page feel
+- Realistic 3D page-flip (StPageFlip): inner pages bend like paper, front/back covers turn as stiff hard covers
+- Control bar: thumbnails · contents · prev · page scrubber (with preview) · next · zoom · sound · fullscreen
+- Page-turn sound (`assets/sounds/page-turn.mp3`), mute setting remembered per browser
+- Simple fullscreen: only the book and the control bar
 - Responsive: 1 page on mobile (portrait), 2-page spread on desktop
 - Front & back cover close on the outside (single page, centered)
 - Table of contents (clickable, slide-in panel)

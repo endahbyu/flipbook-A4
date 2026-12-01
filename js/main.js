@@ -66,7 +66,7 @@
   /* ============================================================
      INITIALIZE StPageFlip
      ============================================================ */
-  var RESERVED_H = 310;          // hero copy + meta + toolbar + hint + padding
+  var RESERVED_H = 330;          // hero copy + toolbar + hint + padding
   var PAGE_RATIO = 2481 / 3508;  // portrait page aspect ratio
 
   var settings = {
@@ -93,6 +93,7 @@
   function computePageSize() {
     var vw = window.innerWidth;
     var vh = window.innerHeight;
+    var isFs = !!(document.fullscreenElement || document.webkitFullscreenElement);
     var isMobile = window.matchMedia("(max-width: 760px), (pointer: coarse)").matches;
 
     if (isMobile) {
@@ -104,13 +105,13 @@
         pageH = maxH;
         pageW = pageH * PAGE_RATIO;
       }
-      return { width: Math.round(pageW), height: Math.round(pageH) };
+      return { width: Math.round(pageW), height: Math.round(pageH), single: true };
     }
 
     // desktop spread: fluid page width, clamped by width + height
-    var pageW = clamp(vw * 0.30, 240, 520);
+    var pageW = clamp(vw * (isFs ? 0.42 : 0.30), 240, isFs ? 900 : 520);
     var pageH = pageW / PAGE_RATIO;
-    var availH = clamp(vh - RESERVED_H, 300, 900);
+    var availH = clamp(vh - (isFs ? 130 : RESERVED_H), 300, isFs ? 1400 : 900);
     if (pageH > availH) {
       pageH = availH;
       pageW = pageH * PAGE_RATIO;
@@ -127,31 +128,32 @@
   var pageFlip = new St.PageFlip(bookEl, settings);
   pageFlip.loadFromHTML(pageNodes);
 
-  // StPageFlip's createSpread() forces the first and last pages (the covers)
-  // to "hard" density (thick board). Reset them to "soft" so every page flips
-  // like thin, smooth paper.
-  (function unifyDensity() {
-    var first = pageFlip.getPage(0);
-    var last = pageFlip.getPage(pageFlip.getPageCount() - 1);
-    [first, last].forEach(function (pg) {
-      pg.setDensity("soft");
-      pg.setDrawingDensity("soft");
-    });
-  })();
+  // Covers keep StPageFlip's "hard" density: the front and back cover
+  // swing as one stiff board, while inner pages bend like paper.
 
-  window.addEventListener("resize", function () {
+  function resizeBook() {
     var s = computePageSize();
     var is = pageFlip.getSettings();
     is.width = is.minWidth = is.maxWidth = s.width;
     is.height = is.minHeight = is.maxHeight = s.height;
+    // StPageFlip only sizes its block on init; refresh it so the spread
+    // grows/shrinks with the window and with fullscreen.
+    var spread = s.single ? 1 : 2;
+    bookEl.style.minWidth = s.width * spread + "px";
+    bookEl.style.maxWidth = s.width * 2 + "px";
+    bookEl.style.minHeight = s.height + "px";
     pageFlip.update();
     applyBookTransform();
-  });
+  }
+  window.addEventListener("resize", resizeBook);
 
   /* ============================================================
      READOUT + COVER CENTERING
      ============================================================ */
   var pageReadout = document.getElementById("pageReadout");
+  var scrubber = document.getElementById("pageScrubber");
+  var prevControl = document.getElementById("prevControl");
+  var nextControl = document.getElementById("nextControl");
   var hint = document.getElementById("hint");
 
   var zoomLevel = 1;
@@ -178,6 +180,11 @@
     var idx = pageFlip.getCurrentPageIndex();
     var total = pageFlip.getPageCount();
     pageReadout.textContent = pad2(idx + 1) + " / " + pad2(total);
+    scrubber.max = String(total);
+    scrubber.value = String(idx + 1);
+    scrubber.style.setProperty("--progress", (total > 1 ? (idx / (total - 1)) * 100 : 0) + "%");
+    prevControl.disabled = idx <= 0;
+    nextControl.disabled = idx >= total - 1;
 
     // highlight current item in TOC + contents grid
     document.querySelectorAll("#tocList button, #contentsGrid button").forEach(function (btn) {
@@ -185,7 +192,33 @@
     });
   }
 
-  pageFlip.on("flip", function () {
+  /* ============================================================
+     PAGE-TURN SOUND
+     ============================================================ */
+  var sound = window.FlipbookSound;
+  var soundToggle = document.getElementById("soundToggle");
+  var lastIndex = 0;
+
+  function syncSoundToggle(on) {
+    soundToggle.dataset.on = String(on);
+    soundToggle.setAttribute("aria-label", on ? "Mute page-turn sound" : "Turn on page-turn sound");
+  }
+  if (sound) {
+    syncSoundToggle(sound.isEnabled());
+    soundToggle.addEventListener("click", function () {
+      sound.setEnabled(!sound.isEnabled());
+      syncSoundToggle(sound.isEnabled());
+    });
+  } else {
+    soundToggle.hidden = true;
+  }
+
+  pageFlip.on("flip", function (e) {
+    var to = e.data;
+    var last = pageFlip.getPageCount() - 1;
+    var touchesCover = to === 0 || lastIndex === 0 || to === last || lastIndex === last;
+    if (sound) sound.play(touchesCover ? "open" : "forward");
+    lastIndex = to;
     updateMeta();
     applyBookTransform();
   });
@@ -226,19 +259,29 @@
     tocList.appendChild(li);
   });
 
-  function openToc() {
+  var thumbsButton = document.getElementById("thumbsButton");
+  var tocTitle = document.getElementById("tocPanelTitle");
+  var tocView = "list";
+
+  function openToc(view) {
+    tocView = view || "list";
+    tocPanel.classList.toggle("is-grid", tocView === "grid");
+    tocTitle.textContent = tocView === "grid" ? "Thumbnails" : "Table of contents";
     tocPanel.hidden = false;
     tocBackdrop.hidden = false;
     requestAnimationFrame(function () {
       tocPanel.classList.add("open");
       tocBackdrop.classList.add("open");
     });
-    tocButton.setAttribute("aria-expanded", "true");
+    (tocView === "grid" ? thumbsButton : tocButton).setAttribute("aria-expanded", "true");
+    var current = tocList.querySelector('[aria-current="true"]');
+    if (current) current.scrollIntoView({ block: "nearest" });
   }
   function closeToc() {
     tocPanel.classList.remove("open");
     tocBackdrop.classList.remove("open");
     tocButton.setAttribute("aria-expanded", "false");
+    thumbsButton.setAttribute("aria-expanded", "false");
     setTimeout(function () {
       if (!tocPanel.classList.contains("open")) {
         tocPanel.hidden = true;
@@ -247,9 +290,12 @@
     }, 260);
   }
 
-  tocButton.addEventListener("click", function () {
-    tocPanel.hidden ? openToc() : closeToc();
-  });
+  function toggleToc(view) {
+    if (!tocPanel.hidden && tocView === view) closeToc();
+    else openToc(view);
+  }
+  tocButton.addEventListener("click", function () { toggleToc("list"); });
+  thumbsButton.addEventListener("click", function () { toggleToc("grid"); });
   tocClose.addEventListener("click", closeToc);
   tocBackdrop.addEventListener("click", closeToc);
 
@@ -287,11 +333,42 @@
     hideHint();
   });
 
+  prevControl.addEventListener("click", function () { pageFlip.flipPrev("bottom"); hideHint(); });
+  nextControl.addEventListener("click", function () { pageFlip.flipNext("top"); hideHint(); });
+
+  // Scrubber: preview while dragging, jump to the page on release.
+  var preview = document.getElementById("scrubPreview");
+  var previewImg = document.getElementById("scrubPreviewImg");
+  var previewLabel = document.getElementById("scrubPreviewLabel");
+
+  function showPreview() {
+    var i = Number(scrubber.value) - 1;
+    var page = PAGES[i];
+    previewImg.hidden = !page.src;
+    if (page.src) previewImg.src = page.src;
+    previewLabel.textContent = page.title || "Blank page";
+    var total = PAGES.length;
+    var ratio = total > 1 ? i / (total - 1) : 0;
+    preview.style.setProperty("--preview-x", (scrubber.offsetLeft + 8 + ratio * (scrubber.offsetWidth - 16)) + "px");
+    preview.hidden = false;
+  }
+  function hidePreview() { preview.hidden = true; }
+
+  scrubber.addEventListener("input", showPreview);
+  scrubber.addEventListener("change", function () {
+    hidePreview();
+    pageFlip.flip(Number(scrubber.value) - 1);
+    hideHint();
+  });
+  scrubber.addEventListener("blur", hidePreview);
+  scrubber.addEventListener("pointerup", hidePreview);
+
   function hideHint() {
     hint.classList.add("gone");
   }
 
   window.addEventListener("keydown", function (e) {
+    if (e.target === scrubber) return;
     if (e.key === "ArrowRight") { pageFlip.flipNext("top"); hideHint(); }
     else if (e.key === "ArrowLeft") { pageFlip.flipPrev("bottom"); hideHint(); }
     else if (e.key === "+" || e.key === "=") setZoom(zoomLevel * 1.2);
@@ -322,17 +399,27 @@
      FULLSCREEN
      ============================================================ */
   var fullscreenButton = document.getElementById("fullscreenButton");
+  var bookWrap = document.getElementById("bookWrap");
+  if (!bookWrap.requestFullscreen && !bookWrap.webkitRequestFullscreen) fullscreenButton.hidden = true;
+
   fullscreenButton.addEventListener("click", function () {
-    if (!document.fullscreenElement) {
-      document.getElementById("bookWrap").requestFullscreen().catch(function () {});
-    } else {
+    if (!document.fullscreenElement && !document.webkitFullscreenElement) {
+      var req = bookWrap.requestFullscreen ? bookWrap.requestFullscreen() : bookWrap.webkitRequestFullscreen();
+      if (req && req.catch) req.catch(function () {});
+    } else if (document.exitFullscreen) {
       document.exitFullscreen();
+    } else if (document.webkitExitFullscreen) {
+      document.webkitExitFullscreen();
     }
   });
-  document.addEventListener("fullscreenchange", function () {
-    fullscreenButton.setAttribute("aria-pressed", String(!!document.fullscreenElement));
-    setTimeout(applyBookTransform, 60);
-  });
+  function onFsChange() {
+    var isFs = !!(document.fullscreenElement || document.webkitFullscreenElement);
+    fullscreenButton.setAttribute("aria-pressed", String(isFs));
+    fullscreenButton.setAttribute("aria-label", isFs ? "Exit fullscreen" : "Enter fullscreen");
+    setTimeout(resizeBook, 80);
+  }
+  document.addEventListener("fullscreenchange", onFsChange);
+  document.addEventListener("webkitfullscreenchange", onFsChange);
 
   updateMeta();
   applyBookTransform();
