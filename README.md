@@ -17,6 +17,7 @@ mcmc-flipbook/
 │   └── vendor/
 │       └── page-flip.browser.js   # StPageFlip library (v2.0.7, MIT)
 ├── tools/
+│   ├── pdf-to-pages.py        # converts the report PDF into page images + thumbnails
 │   └── scan-pages.py          # scans assets/img/ and regenerates js/pages.js
 └── assets/
     ├── img/                   # covers + content pages
@@ -36,7 +37,19 @@ The page count is **derived from the images themselves** — no hardcoded list.
 Blank pages (the inside of the back cover) are inserted automatically, so the
 back cover always closes over empty space.
 
-## How to add / replace pages
+## Update the content from the PDF (recommended)
+```bash
+python3 tools/pdf-to-pages.py path/to/MCMC-Industry-Performance-Report-2025.pdf
+```
+PDF page 1 becomes the front cover, every other PDF page becomes a content page
+(`page-001.webp`, …, 180 dpi WebP) with a thumbnail in `assets/img/thumbs/`.
+The back cover (`cover-back.webp`) is not in the PDF and is kept as is.
+Needs `pdftoppm` (poppler-utils) and Pillow.
+
+The current edition holds the full report: 1 front cover, 236 content pages,
+2 automatic blank pages and the back cover (240 reader pages).
+
+## How to add / replace pages by hand
 1. Drop page images into `assets/img/`, named sequentially (`page-001.webp`,
    `page-002.webp`, …).
 2. Regenerate the manifest:
@@ -58,6 +71,7 @@ section titles are supplied.
 - Front & back cover close on the outside (single page, centered)
 - Table of contents (clickable, slide-in panel)
 - Zoom in/out and fullscreen mode
+- Lazy image loading: only the pages around the reader are downloaded; thumbnails for the panel
 - Self-contained — no CDN or external dependencies
 
 ## Run locally

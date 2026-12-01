@@ -48,7 +48,8 @@
     p.setAttribute("data-page-type", page.type);
     if (page.src) {
       var img = document.createElement("img");
-      img.src = page.src;
+      img.dataset.src = page.src; // loaded on demand, see loadAround()
+      img.decoding = "async";
       img.alt = page.title;
       img.draggable = false;
       p.appendChild(img);
@@ -121,6 +122,24 @@
 
   var pageFlip = new St.PageFlip(bookEl, settings);
   pageFlip.loadFromHTML(pageNodes);
+
+  /* ============================================================
+     LAZY IMAGES
+     The report has 200+ pages, so only the pages near the reader are
+     loaded: a few behind, more ahead. Thumbnails (assets/img/thumbs/)
+     are used for the contents panel and the scrubber preview.
+     ============================================================ */
+  var LOAD_BEHIND = 3, LOAD_AHEAD = 6;
+  function loadAround(index) {
+    var from = Math.max(0, index - LOAD_BEHIND);
+    var to = Math.min(pageNodes.length - 1, index + LOAD_AHEAD);
+    for (var i = from; i <= to; i++) {
+      var img = pageNodes[i].querySelector("img[data-src]");
+      if (img) { img.src = img.dataset.src; img.removeAttribute("data-src"); }
+    }
+  }
+  function thumbSrc(src) { return src.replace("assets/img/", "assets/img/thumbs/"); }
+  loadAround(0);
 
   // Covers keep StPageFlip's "hard" density: the front and back cover
   // swing as one stiff board, while inner pages bend like paper.
@@ -216,6 +235,7 @@
 
   pageFlip.on("flip", function (e) {
     var to = e.data;
+    loadAround(to);
     var last = pageFlip.getPageCount() - 1;
     var touchesCover = to === 0 || lastIndex === 0 || to === last || lastIndex === last;
     if (sound) sound.play(touchesCover ? "open" : "forward");
@@ -250,7 +270,7 @@
     btn.type = "button";
     btn.dataset.page = String(i + 1);
     var thumb = page.src
-      ? '<span class="toc-thumb"><img src="' + page.src + '" alt="" loading="lazy" draggable="false"></span>'
+      ? '<span class="toc-thumb"><img src="' + thumbSrc(page.src) + '" alt="" loading="lazy" draggable="false"></span>'
       : '<span class="toc-thumb"></span>';
     btn.innerHTML =
       thumb +
@@ -258,6 +278,7 @@
         '<span class="toc-title">' + page.title + "</span>" +
       "</span>";
     btn.addEventListener("click", function () {
+      loadAround(i);
       pageFlip.flip(i);
       closeToc();
     });
@@ -329,7 +350,7 @@
     var i = Number(scrubber.value) - 1;
     var page = PAGES[i];
     previewImg.hidden = !page.src;
-    if (page.src) previewImg.src = page.src;
+    if (page.src) previewImg.src = thumbSrc(page.src);
     previewLabel.textContent = page.title || "Blank page";
     var total = PAGES.length;
     var ratio = total > 1 ? i / (total - 1) : 0;
@@ -341,6 +362,7 @@
   scrubber.addEventListener("input", showPreview);
   scrubber.addEventListener("change", function () {
     hidePreview();
+    loadAround(Number(scrubber.value) - 1);
     pageFlip.flip(Number(scrubber.value) - 1);
    
   });
