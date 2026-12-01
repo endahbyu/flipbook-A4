@@ -107,7 +107,7 @@ a{
   display: grid;
   align-content: center;
   justify-items: center;
-  padding: clamp(32px, 5svh, 56px) 0 clamp(70px, 9svh, 105px);
+  padding: clamp(24px, 4svh, 48px) 0;
   user-select: none;
 }
 
@@ -117,18 +117,7 @@ a{
   margin-bottom: clamp(18px, 2.8svh, 34px);
 }
 
-.eyebrow{
-  margin: 0 0 12px;
-  color: var(--ink-soft);
-  font-size: 11px;
-  font-weight: 450;
-  letter-spacing: 0.24em;
-  text-transform: uppercase;
-}
-
-.hero h1,
-.contents h2,
-.instructions h2{
+.hero h1{
   margin: 0;
   font-family: var(--display);
   font-weight: 400;
@@ -635,206 +624,22 @@ a{
 .toc-panel.is-grid .toc-title{ font-family: var(--body); font-size: 12px; color: var(--ink-soft); }
 
 /* ============================================================
-   HINT + SCROLL CUE
-   ============================================================ */
-
-.hint{
-  margin: 0;
-  color: var(--ink-faint);
-  font-size: 11px;
-  letter-spacing: 0.06em;
-  transition: opacity 300ms ease;
-}
-
-.hint.gone{
-  opacity: 0;
-}
-
-.scroll-cue{
-  position: absolute;
-  bottom: 22px;
-  left: 50%;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  transform: translateX(-50%);
-  color: var(--ink-faint);
-  font-size: 10px;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  animation: breathe 2.8s ease-in-out infinite;
-}
-
-.scroll-cue svg{
-  width: 15px;
-  height: 15px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.4;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-@keyframes breathe{
-  0%, 100% { opacity: 0.24; transform: translate(-50%, 0); }
-  50% { opacity: 0.75; transform: translate(-50%, 4px); }
-}
-
-/* ============================================================
-   CONTENTS + INSTRUCTIONS SECTIONS
-   ============================================================ */
-
-.contents,
-.instructions{
-  width: min(1120px, calc(100% - 42px));
-  margin: 0 auto;
-  padding: clamp(100px, 15vw, 190px) 0;
-  border-top: 1px solid var(--line);
-}
-
-.section-heading{
-  display: grid;
-  grid-template-columns: minmax(120px, 0.45fr) 1fr;
-  align-items: start;
-  margin-bottom: 58px;
-}
-
-.section-heading .eyebrow{
-  padding-top: 9px;
-}
-
-.contents h2,
-.instructions h2{
-  max-width: 760px;
-  font-size: clamp(42px, 6vw, 84px);
-  line-height: 0.98;
-}
-
-.contents-grid{
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  border-top: 1px solid var(--line);
-}
-
-.contents-grid button{
-  width: 100%;
-  display: grid;
-  grid-template-columns: 72px 1fr auto;
-  gap: 20px;
-  align-items: center;
-  padding: 20px 4px;
-  border: 0;
-  border-bottom: 1px solid var(--line);
-  background: transparent;
-  text-align: left;
-  cursor: pointer;
-  transition: padding 220ms ease, color 180ms ease;
-}
-
-.contents-grid button:hover,
-.contents-grid button[aria-current="true"]{
-  padding-left: 14px;
-  color: var(--accent);
-}
-
-.contents-title{
-  font-family: var(--display);
-  font-size: clamp(23px, 2.8vw, 38px);
-}
-
-.contents-type{
-  color: var(--ink-soft);
-  font-size: 13px;
-  letter-spacing: 0.08em;
-}
-
-.instructions > h2{
-  margin-bottom: 70px;
-}
-
-.instruction-grid{
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: clamp(24px, 4vw, 70px);
-}
-
-.instruction-grid p{
-  margin: 0;
-  color: var(--ink-soft);
-  font-size: clamp(17px, 1.55vw, 22px);
-  line-height: 1.45;
-}
-
-.instruction-grid span{
-  display: block;
-  margin-bottom: 22px;
-  color: var(--accent);
-  font-size: 11px;
-  letter-spacing: 0.2em;
-}
-
-/* ============================================================
-   FOOTER
-   ============================================================ */
-
-footer{
-  display: flex;
-  justify-content: space-between;
-  gap: 30px;
-  padding: 28px clamp(20px, 4vw, 58px);
-  border-top: 1px solid var(--line);
-  color: var(--ink-soft);
-  font-size: 12px;
-  letter-spacing: 0.06em;
-}
-
-/* ============================================================
    RESPONSIVE
    ============================================================ */
 
-@media (max-width: 900px){
-  .section-heading { grid-template-columns: 1fr; gap: 18px; }
-  .section-heading .eyebrow { padding: 0; }
-  .instruction-grid { grid-template-columns: 1fr; }
-  .instruction-grid p { display: grid; grid-template-columns: 42px 1fr; gap: 10px; }
-  .instruction-grid span { margin: 5px 0 0; }
-}
-
-@media (max-width: 760px), (pointer: coarse){
-  .hint { font-size: 0; }
-  .hint::after { content: "Tap either page to turn · pinch or use + to zoom"; font-size: 10px; }
-}
-
 @media (max-width: 640px){
-
   .script-warning { margin-top: 64px; font-size: 13px; }
 
-  .hero { min-height: 100svh; padding: 40px 0 78px; }
+  .hero { min-height: 100svh; padding: 32px 0; }
 
   .hero-copy { margin-bottom: 28px; }
   .hero h1 { font-size: clamp(22px, 6.4vw, 30px); padding: 0 16px; }
   .hero-eyebrow { padding: 0 24px; font-size: 10px; letter-spacing: 0.12em; }
-  .eyebrow { font-size: 9px; }
 
   .page-arrow { flex-basis: 8vw; width: 8vw; padding: 4px; }
   .page-arrow svg { width: 8px; height: 38px; }
   .book-wrap { gap: 9px; }
-  .hint { max-width: 84vw; text-align: center; }
-  .scroll-cue span { display: none; }
 
-  .contents,
-  .instructions { width: calc(100% - 30px); padding: 92px 0; }
-
-  .section-heading { margin-bottom: 38px; }
-  .contents h2,
-  .instructions h2 { font-size: 44px; }
-  .contents-grid button { grid-template-columns: 42px 1fr; gap: 10px; padding: 16px 2px; }
-  .contents-type { display: none; }
-  .contents-title { font-size: 24px; }
-  .instructions > h2 { margin-bottom: 48px; }
-
-  footer { flex-direction: column; gap: 8px; }
 }
 
 /* ============================================================
@@ -864,8 +669,6 @@ footer{
 }
 .book-wrap:fullscreen .stage{ flex: 1 1 auto; min-height: 0; width: 100%; }
 .book-wrap:-webkit-full-screen .stage{ flex: 1 1 auto; min-height: 0; width: 100%; }
-.book-wrap:fullscreen .hint{ display: none; }
-.book-wrap:-webkit-full-screen .hint{ display: none; }
 
 /* small screens: keep only prev · page · next and the essentials */
 @media (max-width: 640px){
@@ -878,6 +681,5 @@ footer{
 
 @media (prefers-reduced-motion: reduce){
   html { scroll-behavior: auto; }
-  .scroll-cue { animation: none; }
   *, *::before, *::after { transition-duration: 0.01ms !important; }
 }

@@ -57,7 +57,6 @@ section titles are supplied.
 - Soft, realistic shadows: drop shadow under the book, fold shadow while turning, gutter shading at the spine
 - Front & back cover close on the outside (single page, centered)
 - Table of contents (clickable, slide-in panel)
-- Contents grid ("direct access" section)
 - Zoom in/out and fullscreen mode
 - Self-contained — no CDN or external dependencies
 

@@ -32,12 +32,6 @@
   }
   PAGES.push({ type: "Back cover", title: "Back cover", src: manifest.coverBack });
 
-  // Keep the "contents" section heading in sync with the real page count.
-  var contentsTitle = document.getElementById("contents-title");
-  if (contentsTitle) {
-    contentsTitle.textContent = contentFiles.length + " pages, one continuous story.";
-  }
-
   var bookEl = document.getElementById("book");
 
   /* ============================================================
@@ -66,7 +60,7 @@
   /* ============================================================
      INITIALIZE StPageFlip
      ============================================================ */
-  var RESERVED_H = 315;          // hero copy + toolbar + hint + padding
+  var RESERVED_H = 270;          // hero copy + toolbar + padding
   var PAGE_RATIO = 2481 / 3508;  // portrait page aspect ratio
 
   var settings = {
@@ -162,7 +156,6 @@
   var scrubber = document.getElementById("pageScrubber");
   var prevControl = document.getElementById("prevControl");
   var nextControl = document.getElementById("nextControl");
-  var hint = document.getElementById("hint");
 
   var zoomLevel = 1;
 
@@ -194,8 +187,8 @@
     prevControl.disabled = idx <= 0;
     nextControl.disabled = idx >= total - 1;
 
-    // highlight current item in TOC + contents grid
-    document.querySelectorAll("#tocList button, #contentsGrid button").forEach(function (btn) {
+    // highlight current item in TOC
+    document.querySelectorAll("#tocList button").forEach(function (btn) {
       btn.setAttribute("aria-current", String(Number(btn.dataset.page) - 1 === idx));
     });
   }
@@ -313,41 +306,19 @@
   tocBackdrop.addEventListener("click", closeToc);
 
   /* ============================================================
-     CONTENTS GRID (page section)
-     ============================================================ */
-  var contentsGrid = document.getElementById("contentsGrid");
-  PAGES.forEach(function (page, i) {
-    if (page.type === "Blank") return;
-    var li = document.createElement("li");
-    var btn = document.createElement("button");
-    btn.type = "button";
-    btn.dataset.page = String(i + 1);
-    var typeLabel = page.type === "Content" ? "Content" : "Cover";
-    btn.innerHTML =
-      '<span class="contents-title">' + page.title + "</span>" +
-      '<span class="contents-type">' + typeLabel + "</span>";
-    btn.addEventListener("click", function () {
-      pageFlip.flip(i);
-      document.getElementById("flipbook").scrollIntoView({ behavior: "smooth", block: "center" });
-    });
-    li.appendChild(btn);
-    contentsGrid.appendChild(li);
-  });
-
-  /* ============================================================
      NAVIGATION
      ============================================================ */
   document.getElementById("nextButton").addEventListener("click", function () {
     pageFlip.flipNext("top");
-    hideHint();
+   
   });
   document.getElementById("prevButton").addEventListener("click", function () {
     pageFlip.flipPrev("bottom");
-    hideHint();
+   
   });
 
-  prevControl.addEventListener("click", function () { pageFlip.flipPrev("bottom"); hideHint(); });
-  nextControl.addEventListener("click", function () { pageFlip.flipNext("top"); hideHint(); });
+  prevControl.addEventListener("click", function () { pageFlip.flipPrev("bottom"); });
+  nextControl.addEventListener("click", function () { pageFlip.flipNext("top"); });
 
   // Scrubber: preview while dragging, jump to the page on release.
   var preview = document.getElementById("scrubPreview");
@@ -371,19 +342,16 @@
   scrubber.addEventListener("change", function () {
     hidePreview();
     pageFlip.flip(Number(scrubber.value) - 1);
-    hideHint();
+   
   });
   scrubber.addEventListener("blur", hidePreview);
   scrubber.addEventListener("pointerup", hidePreview);
 
-  function hideHint() {
-    hint.classList.add("gone");
-  }
 
   window.addEventListener("keydown", function (e) {
     if (e.target === scrubber) return;
-    if (e.key === "ArrowRight") { pageFlip.flipNext("top"); hideHint(); }
-    else if (e.key === "ArrowLeft") { pageFlip.flipPrev("bottom"); hideHint(); }
+    if (e.key === "ArrowRight") { pageFlip.flipNext("top"); }
+    else if (e.key === "ArrowLeft") { pageFlip.flipPrev("bottom"); }
     else if (e.key === "+" || e.key === "=") setZoom(zoomLevel * 1.2);
     else if (e.key === "-") setZoom(zoomLevel / 1.2);
     else if (e.key.toLowerCase() === "f") document.getElementById("fullscreenButton").click();
