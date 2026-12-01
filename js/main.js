@@ -66,7 +66,7 @@
   /* ============================================================
      INITIALIZE StPageFlip
      ============================================================ */
-  var RESERVED_H = 290;          // hero copy + toolbar + hint + padding
+  var RESERVED_H = 315;          // hero copy + toolbar + hint + padding
   var PAGE_RATIO = 2481 / 3508;  // portrait page aspect ratio
 
   var settings = {

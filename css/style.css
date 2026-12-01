@@ -135,6 +135,18 @@ a{
   letter-spacing: -0.025em;
 }
 
+.hero-eyebrow{
+  margin: 0 0 8px;
+  color: var(--ink-soft);
+  font-family: "Figtree", system-ui, sans-serif;
+  font-size: clamp(11px, 1vw, 14px);
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  line-height: 1.4;
+  text-transform: uppercase;
+  text-wrap: balance;
+}
+
 .hero h1{
   font-family: "Figtree", system-ui, sans-serif;
   font-size: clamp(26px, 3vw, 44px);
@@ -802,6 +814,7 @@ footer{
 
   .hero-copy { margin-bottom: 28px; }
   .hero h1 { font-size: clamp(22px, 6.4vw, 30px); padding: 0 16px; }
+  .hero-eyebrow { padding: 0 24px; font-size: 10px; letter-spacing: 0.12em; }
   .eyebrow { font-size: 9px; }
 
   .page-arrow { flex-basis: 8vw; width: 8vw; padding: 4px; }
