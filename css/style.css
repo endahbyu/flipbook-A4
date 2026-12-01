@@ -109,12 +109,15 @@ a{
   color: var(--ink);
   font-family: "Figtree", system-ui, sans-serif;
   font-size: clamp(11px, 1vw, 14px);
-  font-weight: 600;
+  font-weight: 300;
   letter-spacing: 0.14em;
   line-height: 1.4;
   text-transform: uppercase;
   text-wrap: balance;
 }
+
+/* full name on larger screens, "MCMC" on phones */
+.hero-eyebrow__short{ display: none; text-decoration: none; }
 
 .hero h1{
   color: var(--navy);
@@ -700,7 +703,11 @@ a{
 
   .hero-copy { margin-bottom: 14px; }
   .hero h1 { font-size: clamp(22px, 6.4vw, 30px); padding: 0 16px; }
-  .hero-eyebrow { padding: 0 24px; font-size: 10px; letter-spacing: 0.12em; }
+  .hero-eyebrow { padding: 0 24px; font-size: 12px; letter-spacing: 0.16em; }
+  .hero-eyebrow__full { display: none; }
+  .hero-eyebrow__short { display: inline; }
+  /* thumbnails: one column on phones */
+  .toc-panel.is-grid .toc-list { grid-template-columns: 1fr; }
 
   /* no side arrows on phones: tap or swipe the page, or use the toolbar */
   .page-arrow { display: none; }
