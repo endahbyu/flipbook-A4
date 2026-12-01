@@ -24,7 +24,7 @@ IMG = ROOT / "assets" / "img"
 THUMBS = IMG / "thumbs"
 DPI = "180"          # ~1490 x 2105 px for A4: sharp text, ~200-300 KB per page
 QUALITY = 80
-THUMB_BOX = (240, 400)
+THUMB_BOX = (400, 566)
 
 
 def page_count(pdf: Path) -> int:

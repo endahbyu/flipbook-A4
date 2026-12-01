@@ -688,7 +688,7 @@ a{
 .toc-panel.is-grid{ width: min(420px, 92vw); }
 .toc-panel.is-grid .toc-list{
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(2, 1fr);
   gap: 6px;
   align-content: start;
 }
