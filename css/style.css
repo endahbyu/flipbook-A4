@@ -523,9 +523,10 @@ a{
 
 .toc-panel-header h3{
   margin: 0;
-  font-family: var(--display);
-  font-size: 22px;
-  font-weight: 400;
+  color: var(--navy);
+  font-family: "Figtree", system-ui, sans-serif;
+  font-size: 18px;
+  font-weight: 700;
 }
 
 .toc-close{
@@ -616,6 +617,72 @@ a{
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* contents view shows the outline, thumbnails view shows the page grid */
+.toc-panel:not(.is-grid) .toc-list,
+.toc-panel.is-grid .toc-outline{ display: none; }
+
+/* contents outline: chapters with their sections */
+.toc-outline,
+.toc-outline ol{
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.toc-outline{
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 8px 10px 24px;
+  font-family: "Figtree", system-ui, sans-serif;
+}
+.toc-outline > li + li{ margin-top: 2px; }
+.toc-outline ol{ margin: 2px 0 10px; }
+
+.toc-entry{
+  width: 100%;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: baseline;
+  gap: 12px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 160ms ease, color 160ms ease;
+}
+.toc-entry:hover{ background: rgba(16, 43, 136, 0.06); }
+.toc-entry[aria-current="true"]{
+  background: rgba(16, 43, 136, 0.09);
+  color: var(--navy);
+}
+.toc-entry:focus-visible{ outline: 2px solid var(--navy); outline-offset: -2px; }
+
+.toc-entry--top,
+.toc-entry--chapter{
+  font-size: 15px;
+  font-weight: 650;
+  color: var(--navy);
+}
+.toc-entry--chapter{ margin-top: 8px; }
+.toc-entry--section{
+  padding-left: 22px;
+  font-size: 13.5px;
+  line-height: 1.35;
+  color: var(--ink-soft);
+}
+.toc-entry--section[aria-current="true"]{ font-weight: 600; }
+.toc-entry__page{
+  font-size: 12px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-soft);
 }
 
 /* thumbnails view: same panel, laid out as a grid */

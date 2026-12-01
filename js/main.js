@@ -210,6 +210,7 @@
     document.querySelectorAll("#tocList button").forEach(function (btn) {
       btn.setAttribute("aria-current", String(Number(btn.dataset.page) - 1 === idx));
     });
+    if (typeof markOutline === "function") markOutline(idx);
   }
 
   /* ============================================================
@@ -286,6 +287,66 @@
     tocList.appendChild(li);
   });
 
+  /* ============================================================
+     CONTENTS OUTLINE (chapters + sections, js/toc-data.js)
+     ============================================================ */
+  var tocOutline = document.getElementById("tocOutline");
+  var tocData = window.FLIPBOOK_TOC || { printedToPdf: 0, entries: [] };
+  var outlineButtons = [];
+
+  // reader index of a TOC entry (reader index = PDF page - 1)
+  function entryIndex(entry) {
+    if (entry.back) return PAGES.length - 1;
+    var pdf = entry.pdf || entry.page + tocData.printedToPdf;
+    return Math.min(pdf - 1, PAGES.length - 1);
+  }
+
+  function outlineButton(entry, level) {
+    var idx = entryIndex(entry);
+    var btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "toc-entry toc-entry--" + level;
+    btn.dataset.index = String(idx);
+    btn.innerHTML =
+      '<span class="toc-entry__title"></span>' +
+      (entry.page ? '<span class="toc-entry__page">' + entry.page + "</span>" : "");
+    btn.firstChild.textContent = entry.title;
+    btn.addEventListener("click", function () {
+      loadAround(idx);
+      pageFlip.flip(idx);
+      closeToc();
+    });
+    outlineButtons.push(btn);
+    return btn;
+  }
+
+  tocData.entries.forEach(function (entry) {
+    var li = document.createElement("li");
+    li.appendChild(outlineButton(entry, entry.items ? "chapter" : "top"));
+    if (entry.items) {
+      var sub = document.createElement("ol");
+      entry.items.forEach(function (item) {
+        var subLi = document.createElement("li");
+        subLi.appendChild(outlineButton(item, "section"));
+        sub.appendChild(subLi);
+      });
+      li.appendChild(sub);
+    }
+    tocOutline.appendChild(li);
+  });
+
+  // highlight the last entry that starts on or before the visible page(s)
+  function markOutline(idx) {
+    var visibleEnd = idx + (pageFlip.getOrientation() === "landscape" && idx > 0 ? 1 : 0);
+    var current = null;
+    outlineButtons.forEach(function (btn) {
+      if (Number(btn.dataset.index) <= visibleEnd) current = btn;
+    });
+    outlineButtons.forEach(function (btn) {
+      btn.setAttribute("aria-current", String(btn === current));
+    });
+  }
+
   var thumbsButton = document.getElementById("thumbsButton");
   var tocTitle = document.getElementById("tocPanelTitle");
   var tocView = "list";
@@ -301,7 +362,7 @@
       tocBackdrop.classList.add("open");
     });
     (tocView === "grid" ? thumbsButton : tocButton).setAttribute("aria-expanded", "true");
-    var current = tocList.querySelector('[aria-current="true"]');
+    var current = (tocView === "grid" ? tocList : tocOutline).querySelector('[aria-current="true"]');
     if (current) current.scrollIntoView({ block: "nearest" });
   }
   function closeToc() {

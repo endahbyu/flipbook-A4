@@ -12,6 +12,7 @@ mcmc-flipbook/
 │   └── fonts.css              # self-hosted fonts (Instrument Serif, Newsreader, Figtree)
 ├── js/
 │   ├── pages.js               # AUTO-GENERATED page manifest (run tools/scan-pages.py)
+│   ├── toc-data.js            # table of contents (chapters + sections, from the PDF)
 │   ├── main.js                # flipbook logic (reads the manifest)
 │   ├── reader-sound.js        # page-turn sound (Web Audio)
 │   └── vendor/
@@ -58,8 +59,10 @@ The current edition holds the full report: 1 front cover, 236 content pages,
    ```
 3. Done. The cover, back cover and blank pages are handled automatically.
 
-TOC / contents titles are placeholder (`Page 01`, `Page 02`, …) until the final
-section titles are supplied.
+The Contents panel is built from `js/toc-data.js`: the chapters and sections of
+the report's own Contents page, each with its printed page number (printed page
+n sits on PDF page n + 6). Chapter openers use their PDF page number instead.
+If the PDF changes, update the numbers there.
 
 ## Features
 - Realistic 3D page-flip (StPageFlip): inner pages bend like paper, front/back covers turn as stiff hard covers
@@ -69,7 +72,8 @@ section titles are supplied.
 - Responsive: 1 page on phones (≤ 760px), 2-page spread on tablet + desktop
 - Soft, realistic shadows: drop shadow under the book, fold shadow while turning, gutter shading at the spine
 - Front & back cover close on the outside (single page, centered)
-- Table of contents (clickable, slide-in panel)
+- Contents panel: the report's chapters and sections with page numbers, current section highlighted
+- Thumbnails panel: grid of every page
 - Zoom in/out and fullscreen mode
 - Lazy image loading: only the pages around the reader are downloaded; thumbnails for the panel
 - Self-contained — no CDN or external dependencies
