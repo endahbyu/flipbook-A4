@@ -235,6 +235,25 @@ a{
 .stf__hardShadow,
 .stf__hardInnerShadow{ display: none !important; }
 
+/* mirrored turn (previous page on phones, see peelBackwards in main.js):
+   the book is flipped so StPageFlip's left-going curl runs to the right;
+   page images are flipped back so they read normally */
+#book.is-mirrored .stf__block{ transform: scaleX(-1); }
+#book.is-mirrored .page img{ transform: scaleX(-1); }
+.page-stand-in{
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  background: var(--paper);
+}
+.page-stand-in.is-blank{ background: #fff; }
+.page-stand-in img{
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
 /* single-page (mobile): no spine in view */
 .is-portrait .page::after{ display: none; }
 

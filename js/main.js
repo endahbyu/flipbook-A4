@@ -262,99 +262,116 @@
     updateMeta();
     applyBookTransform();
   }
-  pageFlip.on("flip", function (e) { onTurned(e.data); });
+  pageFlip.on("flip", function (e) { if (!mirrorTurn) onTurned(e.data); });
   /* ============================================================
-     PREVIOUS PAGE ON PHONES: THE SAME CURL AS NEXT, PLAYED BACKWARDS
-     (ported from the horizontal flipbook)
-     In single-page (portrait) mode StPageFlip turns back by sliding the
-     previous page in flat, with no fold or shading. Going back is the
-     forward turn reversed: step back one page underneath, then run that
-     page's forward curl from fully folded back to flat. Buttons, keys,
-     taps and drags all use it. The 2-page spread keeps StPageFlip's own
-     backward turn, which already curls properly.
+     PREVIOUS PAGE ON PHONES: THE PAGE YOU ARE READING PEELS TO THE RIGHT
+     Single-page (portrait) mode. Next: the current page curls away to
+     the left and the next page is underneath. Previous mirrors that: the
+     current page curls away to the RIGHT and the previous page is
+     underneath, so the moving sheet is always the page being read.
+
+     StPageFlip can only curl towards the left, so a previous turn is a
+     mirrored forward turn: the book block is flipped with scaleX(-1)
+     (page images are flipped back so they read normally), the page after
+     the current one temporarily shows the previous page (a stand-in), and
+     StPageFlip's own forward curl runs. When it lands, the stand-in goes,
+     the mirror is undone and the book rests on the previous page.
+     The 2-page spread keeps StPageFlip's own backward turn.
      ============================================================ */
-  var reverseDrag = null; // a backward drag in progress
+  var mirrorTurn = null; // { to, standIn } while a mirrored turn runs
 
   function isSingle() { return pageFlip.getOrientation() === "portrait"; }
 
-  (function curlBackwards() {
-    var flip = pageFlip.getFlipController();
+  function finishMirrorTurn() {
+    if (!mirrorTurn) return;
+    var to = mirrorTurn.to;
+    mirrorTurn.standIn.remove();
+    bookEl.classList.remove("is-mirrored");
+    mirrorTurn = null;
+    pageFlip.turnToPage(to);
+    onTurned(to);
+  }
 
-    var nativePrev = flip.flipPrev.bind(flip);
+  (function peelBackwards() {
+    var flip = pageFlip.getFlipController();
+    var nativePrevRaw = flip.flipPrev.bind(flip);
+    var nativeNext = flip.flipNext.bind(flip);
+    // StPageFlip's own flipPrev goes through flip(point); let that call
+    // pass straight through instead of coming back here
+    var inNativePrev = false;
+    function nativePrev(corner) {
+      inNativePrev = true;
+      try { return nativePrevRaw(corner); } finally { inNativePrev = false; }
+    }
+
     flip.flipPrev = function (corner) {
       if (!isSingle()) return nativePrev(corner);
       var idx = pageFlip.getCurrentPageIndex();
-      if (idx <= 0 || this.getState() !== "read") return;
-      var rect = this.getBoundsRect();
+      if (idx <= 0 || mirrorTurn || this.getState() !== "read") return;
+      var holder = pageNodes[idx + 1];
+      // last page (back cover): nothing after it to borrow, keep the native turn
+      if (!holder) return nativePrev(corner);
+
       loadAround(idx - 1);
-      pageFlip.turnToPage(idx - 1);
-      // the forward turn of page idx-1 starts at its right-hand corner
-      var at = { x: rect.left + 2 * rect.pageWidth - 10, y: corner === "bottom" ? rect.height - 2 : 1 };
-      if (!this.start(at)) { pageFlip.turnToPage(idx); return nativePrev(corner); }
-      this.setState("flipping");
-      var lift = rect.height / 10, bottom = this.calc.getCorner() === "bottom";
-      var folded = { x: -rect.pageWidth, y: bottom ? rect.height : 0 };
-      this.calc.calc(folded);
-      // reversed path; `false`: the page is already in place, no turn at the end
-      this.animateFlippingTo(folded, { x: rect.pageWidth - lift, y: bottom ? rect.height - lift : lift }, false);
-      onTurned(idx - 1);
+      var prevNode = pageNodes[idx - 1];
+      var standIn = document.createElement("div");
+      standIn.className = "page-stand-in" + (prevNode.classList.contains("is-blank") ? " is-blank" : "");
+      var img = prevNode.querySelector("img");
+      if (img) {
+        var copy = document.createElement("img");
+        copy.src = img.src || img.dataset.src;
+        copy.alt = "";
+        copy.draggable = false;
+        standIn.appendChild(copy);
+      }
+      holder.appendChild(standIn);
+      bookEl.classList.add("is-mirrored");
+      mirrorTurn = { to: idx - 1, standIn: standIn };
+      nativeNext(corner === "bottom" ? "bottom" : "top");
+      // if StPageFlip did not start a turn, undo straight away
+      if (this.getState() === "read") finishMirrorTurn();
     };
 
-    // Dragging back (from the left half of the page): step back underneath
-    // and drive the previous page's forward curl in reverse, with the fold
-    // line under the finger (corner = 2 x pointer - page width).
+    // While mirrored, StPageFlip reports landing on idx + 1; the real
+    // destination is the previous page.
+    pageFlip.on("changeState", function (e) {
+      // let StPageFlip finish its own bookkeeping first
+      if (e.data === "read" && mirrorTurn) setTimeout(finishMirrorTurn, 0);
+    });
+
+    // A tap on the left half of the page goes back.
+    var click = flip.flip.bind(flip);
+    flip.flip = function (point) {
+      if (isSingle() && !inNativePrev && this.getState() === "read") {
+        var book = this.render.convertToBook(point), rect = this.getBoundsRect();
+        if (this.getDirectionByPoint(book) === 1) return this.flipPrev(book.y >= rect.height / 2 ? "bottom" : "top");
+      }
+      return click(point);
+    };
+
+    // Dragging from the left half towards the right: StPageFlip would slide
+    // the previous page in flat. Swallow that drag; a swipe to the right
+    // (or StPageFlip's own swipe detection) turns back with the peel.
+    var backDrag = null;
     var fold = flip.fold.bind(flip);
     flip.fold = function (point) {
-      if (isSingle() && !reverseDrag && this.calc === null && this.getState() === "read") {
-        var book = this.render.convertToBook(point), idx = pageFlip.getCurrentPageIndex();
-        if (this.getDirectionByPoint(book) === 1) {
-          if (idx <= 0) return;
-          var rect = this.getBoundsRect();
-          loadAround(idx - 1);
-          pageFlip.turnToPage(idx - 1);
-          if (!this.start({ x: rect.left + 2 * rect.pageWidth - 10, y: book.y >= rect.height / 2 ? rect.height - 2 : 1 })) {
-            pageFlip.turnToPage(idx);
-            return;
-          }
-          reverseDrag = { from: idx };
-        }
-      }
-      if (reverseDrag) {
-        this.setState("user_fold");
-        var p = this.render.convertToPage(point), w = this.getBoundsRect().pageWidth;
-        this.do({ x: Math.max(-w, Math.min(w - 1, 2 * p.x - w)), y: p.y });
+      if (isSingle() && (backDrag || (this.calc === null && this.getState() === "read" &&
+          this.getDirectionByPoint(this.render.convertToBook(point)) === 1))) {
+        if (!backDrag) backDrag = { x: point.x };
+        backDrag.last = point.x;
         return;
       }
       return fold(point);
     };
-
-    // Releasing a backward drag: past halfway (or a flick right) lays the
-    // previous page flat, otherwise it folds away again.
     var stopMove = flip.stopMove.bind(flip);
     flip.stopMove = function () {
-      if (!reverseDrag || this.calc === null) return stopMove();
-      var pos = this.calc.getPosition(), rect = this.getBoundsRect();
-      var y = this.calc.getCorner() === "bottom" ? rect.height : 0;
-      if (pos.x > 0) this.animateFlippingTo(pos, { x: rect.pageWidth, y: y }, false);
-      else this.animateFlippingTo(pos, { x: -rect.pageWidth, y: y }, true);
-    };
-    pageFlip.on("changeState", function (e) {
-      if (e.data === "read" && reverseDrag) {
-        reverseDrag = null;
-        onTurned(pageFlip.getCurrentPageIndex());
+      if (backDrag) {
+        var moved = (backDrag.last || backDrag.x) - backDrag.x;
+        backDrag = null;
+        if (moved > 30) this.flipPrev("bottom");
+        return;
       }
-    });
-
-    // A tap on the left half of the page goes back with the same curl.
-    var click = flip.flip.bind(flip);
-    flip.flip = function (point) {
-      if (isSingle()) {
-        var book = this.render.convertToBook(point), rect = this.getBoundsRect();
-        if (this.getState() === "read" && this.getDirectionByPoint(book) === 1) {
-          return this.flipPrev(book.y >= rect.height / 2 ? "bottom" : "top");
-        }
-      }
-      return click(point);
+      return stopMove();
     };
   })();
 
