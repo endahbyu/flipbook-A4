@@ -98,65 +98,6 @@ a{
 }
 
 /* ============================================================
-   MASTHEAD (HEADER)
-   ============================================================ */
-
-.masthead{
-  position: fixed;
-  inset: 0 0 auto;
-  z-index: 100;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 22px clamp(18px, 4vw, 58px) 60px;
-  pointer-events: none;
-}
-
-.masthead::before{
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background: linear-gradient(180deg, rgba(239, 235, 226, 0.94), rgba(239, 235, 226, 0.63) 48%, transparent);
-  backdrop-filter: blur(14px) saturate(0.9);
-  -webkit-backdrop-filter: blur(14px) saturate(0.9);
-  mask-image: linear-gradient(#000 45%, transparent 100%);
-  -webkit-mask-image: linear-gradient(#000 45%, transparent 100%);
-}
-
-.masthead > *{
-  pointer-events: auto;
-}
-
-.brand{
-  font-family: var(--display);
-  font-size: clamp(22px, 2vw, 30px);
-  line-height: 1;
-}
-
-.brand em{
-  color: var(--accent);
-  font-weight: 400;
-}
-
-.masthead nav{
-  display: flex;
-  gap: clamp(14px, 2.1vw, 30px);
-  color: var(--ink-soft);
-  font-size: 14px;
-  letter-spacing: 0.07em;
-}
-
-.masthead nav a{
-  transition: color 180ms ease;
-}
-
-.masthead nav a:hover,
-.masthead nav a[aria-current="page"]{
-  color: var(--ink);
-}
-
-/* ============================================================
    HERO
    ============================================================ */
 
@@ -166,7 +107,7 @@ a{
   display: grid;
   align-content: center;
   justify-items: center;
-  padding: clamp(108px, 13svh, 150px) 0 clamp(70px, 9svh, 105px);
+  padding: clamp(32px, 5svh, 56px) 0 clamp(70px, 9svh, 105px);
   user-select: none;
 }
 
@@ -195,13 +136,12 @@ a{
 }
 
 .hero h1{
-  font-size: clamp(36px, 4.8vw, 70px);
-  line-height: 0.98;
-}
-
-.hero h1 i{
-  color: var(--accent);
-  font-weight: 400;
+  font-family: "Figtree", system-ui, sans-serif;
+  font-size: clamp(26px, 3vw, 44px);
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
 }
 
 /* ============================================================
@@ -849,28 +789,19 @@ footer{
   .instruction-grid span { margin: 5px 0 0; }
 }
 
-/* tablet + mobile (< desktop): hide nav links */
-@media (max-width: 1023px){
-  .masthead nav { display: none; }
-}
-
 @media (max-width: 760px), (pointer: coarse){
   .hint { font-size: 0; }
   .hint::after { content: "Tap either page to turn · pinch or use + to zoom"; font-size: 10px; }
 }
 
 @media (max-width: 640px){
-  .masthead { padding: 15px 14px 46px; }
 
-  .brand { font-size: 20px; }
-  .masthead nav { gap: 12px; font-size: 12px; }
-  .masthead nav a:last-child { display: none; }
   .script-warning { margin-top: 64px; font-size: 13px; }
 
-  .hero { min-height: 100svh; padding: 100px 0 78px; }
+  .hero { min-height: 100svh; padding: 40px 0 78px; }
 
   .hero-copy { margin-bottom: 28px; }
-  .hero h1 { font-size: clamp(34px, 10.6vw, 48px); }
+  .hero h1 { font-size: clamp(22px, 6.4vw, 30px); padding: 0 16px; }
   .eyebrow { font-size: 9px; }
 
   .page-arrow { flex-basis: 8vw; width: 8vw; padding: 4px; }
