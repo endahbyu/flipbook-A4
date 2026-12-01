@@ -116,9 +116,6 @@ a{
   text-wrap: balance;
 }
 
-/* full name on larger screens, "MCMC" on phones */
-.hero-eyebrow__short{ display: none; text-decoration: none; }
-
 .hero h1{
   color: var(--navy);
   font-family: "Figtree", system-ui, sans-serif;
@@ -150,6 +147,11 @@ a{
   touch-action: pan-y;
 }
 
+/* zoomed in: the page may spread over the title, never over the toolbar */
+.book-wrap.is-zoomed .stage{ z-index: 3; }
+.book-frame.is-zoomed{ cursor: grab; touch-action: none; }
+.book-frame.is-zoomed:active{ cursor: grabbing; }
+
 .page-arrow{
   flex: 0 0 clamp(28px, 5vw, 72px);
   width: clamp(28px, 5vw, 72px);
@@ -175,6 +177,12 @@ a{
   stroke-width: 1.15;
   stroke-linecap: round;
   stroke-linejoin: round;
+}
+
+.page-arrow:focus-visible{
+  outline: 2px solid var(--navy);
+  outline-offset: 2px;
+  border-radius: 999px;
 }
 
 .page-arrow:hover{
@@ -235,24 +243,12 @@ a{
 .stf__hardShadow,
 .stf__hardInnerShadow{ display: none !important; }
 
-/* mirrored turn (previous page on phones, see peelBackwards in main.js):
-   the book is flipped so StPageFlip's left-going curl runs to the right;
-   page images are flipped back so they read normally */
-#book.is-mirrored .stf__block{ transform: scaleX(-1); }
-#book.is-mirrored .page img{ transform: scaleX(-1); }
-.page-stand-in{
-  position: absolute;
-  inset: 0;
-  z-index: 2;
-  background: var(--paper);
+/* single-page mode: the back of the sheet being turned is plain paper
+   (pages on phones are printed on one side; see singleSidedSheets in main.js) */
+.page.is-sheet-back{
+  background: linear-gradient(to right, #f1f2f4, #ffffff 35%, #ffffff 70%, #f4f5f7);
 }
-.page-stand-in.is-blank{ background: #fff; }
-.page-stand-in img{
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  display: block;
-}
+.page.is-sheet-back > *{ visibility: hidden; }
 
 /* single-page (mobile): no spine in view */
 .is-portrait .page::after{ display: none; }
@@ -722,14 +718,9 @@ a{
 
   .hero-copy { margin-bottom: 14px; }
   .hero h1 { font-size: clamp(22px, 6.4vw, 30px); padding: 0 16px; }
-  .hero-eyebrow { padding: 0 24px; font-size: 12px; letter-spacing: 0.16em; }
-  .hero-eyebrow__full { display: none; }
-  .hero-eyebrow__short { display: inline; }
+  .hero-eyebrow { display: none; }
   /* thumbnails: one column on phones */
   .toc-panel.is-grid .toc-list { grid-template-columns: 1fr; }
-
-  /* no side arrows on phones: tap or swipe the page, or use the toolbar */
-  .page-arrow { display: none; }
   .book-wrap { gap: 12px; }
 
 }
@@ -790,12 +781,61 @@ html.is-pseudo-fullscreen body{
 .is-pseudo-fullscreen .hero-copy{ visibility: hidden; }
 
 /* small screens: keep only prev · page · next and the essentials */
-@media (max-width: 640px){
-  .toolbar{ padding: 2px; gap: 0; }
+/* ============================================================
+   PHONES (upright, or sideways with a short screen)
+   Floating control bar, round prev/next arrows over the page edges,
+   pinch to zoom instead of the +/- buttons.
+   Keep this query in sync with COMPACT_MQ in main.js.
+   ============================================================ */
+@media (max-width: 640px), (max-height: 500px) and (pointer: coarse){
+  .toolbar{
+    position: fixed;
+    left: 50%;
+    bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+    z-index: 60;
+    padding: 2px;
+    gap: 0;
+    transform: translateX(-50%);
+    box-shadow: 0 12px 32px rgba(16, 24, 40, 0.16), 0 2px 6px rgba(16, 24, 40, 0.08);
+  }
   .toolbar button{ width: 44px; height: 44px; } /* 44px touch targets */
+  /* room under the book for the floating toolbar: 50px bar + 12px gap + 12px offset */
+  .hero{ padding-bottom: calc(74px + env(safe-area-inset-bottom, 0px)) !important; }
+  .book-wrap:fullscreen,
+  .is-pseudo-fullscreen .book-wrap{ padding-bottom: calc(74px + env(safe-area-inset-bottom, 0px)); }
   #pageScrubber,
   #zoomOut, #zoomIn, #zoomReadout,
   .toolbar-separator:nth-of-type(2){ display: none; }
+
+  /* round arrows floating over the page edges */
+  .stage{ position: relative; }
+  .page-arrow{
+    position: absolute;
+    top: 50%;
+    z-index: 30;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 1px solid var(--line);
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.88);
+    color: var(--navy);
+    box-shadow: 0 6px 18px rgba(16, 24, 40, 0.14);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    transform: translateY(-50%);
+  }
+  .page-arrow.left{ left: 6px; }
+  .page-arrow.right{ right: 6px; }
+  .page-arrow:hover{ transform: translateY(-50%); }
+  .page-arrow:active{ transform: translateY(-50%) scale(0.94); }
+  .page-arrow:disabled{ opacity: 0; pointer-events: none; }
+  .page-arrow svg{ width: 9px; height: 20px; }
+  .page-arrow path{ stroke-width: 2.2; }
+  /* hidden while zoomed in, so they never cover the page being read */
+  .is-zoomed .page-arrow{ opacity: 0; pointer-events: none; }
 }
 
 @media (prefers-reduced-motion: reduce){

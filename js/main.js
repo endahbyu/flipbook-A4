@@ -84,6 +84,9 @@
   // CSS clamp() equivalent — keeps the book fluid with min/max bounds
   function clamp(v, min, max) { return Math.max(min, Math.min(v, max)); }
 
+  // keep in sync with the phone media query in style.css
+  var COMPACT_MQ = "(max-width: 640px), (max-height: 500px) and (pointer: coarse)";
+  var SINGLE_MQ = "(max-width: 760px) and (orientation: portrait)";
   var heroCopy = document.querySelector(".hero-copy");
   var heroEl = document.getElementById("flipbook");
   var toolbarEl = document.getElementById("toolbar");
@@ -102,10 +105,17 @@
     var vw = document.documentElement.clientWidth;
     var vh = window.innerHeight;
     var fs = isFullscreen();
-    var isMobile = window.matchMedia("(max-width: 760px)").matches; // phones: 1 page; tablets + desktop: spread
+    // 1 page on phones held upright; a 2-page spread on phones held
+    // sideways, tablets and desktop
+    var isMobile = window.matchMedia(SINGLE_MQ).matches;
+    var compact = window.matchMedia(COMPACT_MQ).matches;
     var wrap = document.getElementById("bookWrap");
 
-    var chromeH = toolbarEl.offsetHeight + px(wrap, "rowGap");
+    // the floating toolbar (phones) sits over the bottom of the screen:
+    // keep the book clear of it
+    // (style.css pads the bottom of the page by the toolbar's height)
+    var floating = getComputedStyle(toolbarEl).position === "fixed";
+    var chromeH = floating ? 0 : toolbarEl.offsetHeight + px(wrap, "rowGap");
     if (fs) {
       chromeH += px(wrap, "paddingTop") + px(wrap, "paddingBottom");
     } else {
@@ -119,8 +129,9 @@
       // phones: no side arrows (tap/swipe or the toolbar turn pages)
       pageW = vw - 24;
     } else {
-      var arrows = 2 * clamp(vw * 0.05, 44, 72);
-      pageW = (vw - arrows - 32) / 2;
+      // phones float their arrows over the page; elsewhere they sit beside it
+      var arrows = compact ? 0 : 2 * clamp(vw * 0.05, 44, 72);
+      pageW = (vw - arrows - (compact ? 16 : 32)) / 2;
       pageW = Math.min(pageW, fs ? 1000 : 640);
     }
     pageH = pageW / PAGE_RATIO;
@@ -184,6 +195,7 @@
     applyBookTransform();
   }
   window.addEventListener("resize", resizeBook);
+  window.addEventListener("orientationchange", function () { setTimeout(resizeBook, 250); });
 
   /* ============================================================
      READOUT + COVER CENTERING
@@ -192,8 +204,11 @@
   var scrubber = document.getElementById("pageScrubber");
   var prevControl = document.getElementById("prevControl");
   var nextControl = document.getElementById("nextControl");
+  var prevButton = document.getElementById("prevButton");
+  var nextButton = document.getElementById("nextButton");
 
   var zoomLevel = 1;
+  var pan = { x: 0, y: 0 };
 
   function applyBookTransform() {
     var idx = pageFlip.getCurrentPageIndex();
@@ -207,9 +222,8 @@
       var dir = (idx === 0) ? -1 : 1;
       parts.push("translateX(" + (dir * offset) + "px)");
     }
-    if (zoomLevel !== 1) {
-      parts.push("scale(" + zoomLevel + ")");
-    }
+    if (pan.x || pan.y) parts.push("translate(" + pan.x + "px, " + pan.y + "px)");
+    if (zoomLevel !== 1) parts.push("scale(" + zoomLevel + ")");
     bookEl.style.transform = parts.join(" ");
   }
 
@@ -220,8 +234,8 @@
     scrubber.max = String(total);
     scrubber.value = String(idx + 1);
     scrubber.style.setProperty("--progress", (total > 1 ? (idx / (total - 1)) * 100 : 0) + "%");
-    prevControl.disabled = idx <= 0;
-    nextControl.disabled = idx >= total - 1;
+    prevControl.disabled = prevButton.disabled = idx <= 0;
+    nextControl.disabled = nextButton.disabled = idx >= total - 1;
 
     // highlight current item in TOC
     document.querySelectorAll("#tocList button").forEach(function (btn) {
@@ -262,117 +276,128 @@
     updateMeta();
     applyBookTransform();
   }
-  pageFlip.on("flip", function (e) { if (!mirrorTurn) onTurned(e.data); });
+  pageFlip.on("flip", function (e) { onTurned(e.data); });
   /* ============================================================
-     PREVIOUS PAGE ON PHONES: THE PAGE YOU ARE READING PEELS TO THE RIGHT
-     Single-page (portrait) mode. Next: the current page curls away to
-     the left and the next page is underneath. Previous mirrors that: the
-     current page curls away to the RIGHT and the previous page is
-     underneath, so the moving sheet is always the page being read.
+     PREVIOUS PAGE ON PHONES: THE SAME CURL AS NEXT, PLAYED BACKWARDS
+     (ported from the horizontal flipbook)
+     In single-page (portrait) mode StPageFlip turns back by sliding the
+     previous page in flat, with no fold or shading. Going back is the
+     forward turn reversed: step back one page underneath, then run that
+     page's forward curl from fully folded back to flat. Buttons, keys,
+     taps and drags all use it. The 2-page spread keeps StPageFlip's own
+     backward turn, which already curls properly.
 
-     StPageFlip can only curl towards the left, so a previous turn is a
-     mirrored forward turn: the book block is flipped with scaleX(-1)
-     (page images are flipped back so they read normally), the page after
-     the current one temporarily shows the previous page (a stand-in), and
-     StPageFlip's own forward curl runs. When it lands, the stand-in goes,
-     the mirror is undone and the book rests on the previous page.
-     The 2-page spread keeps StPageFlip's own backward turn.
+     Pages on phones are single-sided: the back of the sheet being turned
+     is drawn as plain white paper (see singleSidedSheets below).
      ============================================================ */
-  var mirrorTurn = null; // { to, standIn } while a mirrored turn runs
+  var reverseDrag = null; // a backward drag in progress
 
   function isSingle() { return pageFlip.getOrientation() === "portrait"; }
 
-  function finishMirrorTurn() {
-    if (!mirrorTurn) return;
-    var to = mirrorTurn.to;
-    mirrorTurn.standIn.remove();
-    bookEl.classList.remove("is-mirrored");
-    mirrorTurn = null;
-    pageFlip.turnToPage(to);
-    onTurned(to);
-  }
-
-  (function peelBackwards() {
+  (function curlBackwards() {
     var flip = pageFlip.getFlipController();
+
     var nativePrevRaw = flip.flipPrev.bind(flip);
-    var nativeNext = flip.flipNext.bind(flip);
-    // StPageFlip's own flipPrev goes through flip(point); let that call
-    // pass straight through instead of coming back here
+    // StPageFlip's own flipPrev goes through flip(point); let that call pass through
     var inNativePrev = false;
     function nativePrev(corner) {
       inNativePrev = true;
       try { return nativePrevRaw(corner); } finally { inNativePrev = false; }
     }
-
     flip.flipPrev = function (corner) {
       if (!isSingle()) return nativePrev(corner);
       var idx = pageFlip.getCurrentPageIndex();
-      if (idx <= 0 || mirrorTurn || this.getState() !== "read") return;
-      var holder = pageNodes[idx + 1];
-      // last page (back cover): nothing after it to borrow, keep the native turn
-      if (!holder) return nativePrev(corner);
-
+      if (idx <= 0 || this.getState() !== "read") return;
+      var rect = this.getBoundsRect();
       loadAround(idx - 1);
-      var prevNode = pageNodes[idx - 1];
-      var standIn = document.createElement("div");
-      standIn.className = "page-stand-in" + (prevNode.classList.contains("is-blank") ? " is-blank" : "");
-      var img = prevNode.querySelector("img");
-      if (img) {
-        var copy = document.createElement("img");
-        copy.src = img.src || img.dataset.src;
-        copy.alt = "";
-        copy.draggable = false;
-        standIn.appendChild(copy);
-      }
-      holder.appendChild(standIn);
-      bookEl.classList.add("is-mirrored");
-      mirrorTurn = { to: idx - 1, standIn: standIn };
-      nativeNext(corner === "bottom" ? "bottom" : "top");
-      // if StPageFlip did not start a turn, undo straight away
-      if (this.getState() === "read") finishMirrorTurn();
+      pageFlip.turnToPage(idx - 1);
+      // the forward turn of page idx-1 starts at its right-hand corner
+      var at = { x: rect.left + 2 * rect.pageWidth - 10, y: corner === "bottom" ? rect.height - 2 : 1 };
+      if (!this.start(at)) { pageFlip.turnToPage(idx); return nativePrev(corner); }
+      this.setState("flipping");
+      var lift = rect.height / 10, bottom = this.calc.getCorner() === "bottom";
+      var folded = { x: -rect.pageWidth, y: bottom ? rect.height : 0 };
+      this.calc.calc(folded);
+      // reversed path; `false`: the page is already in place, no turn at the end
+      this.animateFlippingTo(folded, { x: rect.pageWidth - lift, y: bottom ? rect.height - lift : lift }, false);
+      onTurned(idx - 1);
     };
 
-    // While mirrored, StPageFlip reports landing on idx + 1; the real
-    // destination is the previous page.
-    pageFlip.on("changeState", function (e) {
-      // let StPageFlip finish its own bookkeeping first
-      if (e.data === "read" && mirrorTurn) setTimeout(finishMirrorTurn, 0);
-    });
-
-    // A tap on the left half of the page goes back.
-    var click = flip.flip.bind(flip);
-    flip.flip = function (point) {
-      if (isSingle() && !inNativePrev && this.getState() === "read") {
-        var book = this.render.convertToBook(point), rect = this.getBoundsRect();
-        if (this.getDirectionByPoint(book) === 1) return this.flipPrev(book.y >= rect.height / 2 ? "bottom" : "top");
-      }
-      return click(point);
-    };
-
-    // Dragging from the left half towards the right: StPageFlip would slide
-    // the previous page in flat. Swallow that drag; a swipe to the right
-    // (or StPageFlip's own swipe detection) turns back with the peel.
-    var backDrag = null;
+    // Dragging back (from the left half of the page): step back underneath
+    // and drive the previous page's forward curl in reverse, with the fold
+    // line under the finger (corner = 2 x pointer - page width).
     var fold = flip.fold.bind(flip);
     flip.fold = function (point) {
-      if (isSingle() && (backDrag || (this.calc === null && this.getState() === "read" &&
-          this.getDirectionByPoint(this.render.convertToBook(point)) === 1))) {
-        if (!backDrag) backDrag = { x: point.x };
-        backDrag.last = point.x;
+      if (isSingle() && !reverseDrag && this.calc === null && this.getState() === "read") {
+        var book = this.render.convertToBook(point), idx = pageFlip.getCurrentPageIndex();
+        if (this.getDirectionByPoint(book) === 1) {
+          if (idx <= 0) return;
+          var rect = this.getBoundsRect();
+          loadAround(idx - 1);
+          pageFlip.turnToPage(idx - 1);
+          if (!this.start({ x: rect.left + 2 * rect.pageWidth - 10, y: book.y >= rect.height / 2 ? rect.height - 2 : 1 })) {
+            pageFlip.turnToPage(idx);
+            return;
+          }
+          reverseDrag = { from: idx };
+        }
+      }
+      if (reverseDrag) {
+        this.setState("user_fold");
+        var p = this.render.convertToPage(point), w = this.getBoundsRect().pageWidth;
+        this.do({ x: Math.max(-w, Math.min(w - 1, 2 * p.x - w)), y: p.y });
         return;
       }
       return fold(point);
     };
+
+    // Releasing a backward drag: past halfway (or a flick right) lays the
+    // previous page flat, otherwise it folds away again.
     var stopMove = flip.stopMove.bind(flip);
     flip.stopMove = function () {
-      if (backDrag) {
-        var moved = (backDrag.last || backDrag.x) - backDrag.x;
-        backDrag = null;
-        if (moved > 30) this.flipPrev("bottom");
-        return;
-      }
-      return stopMove();
+      if (!reverseDrag || this.calc === null) return stopMove();
+      var pos = this.calc.getPosition(), rect = this.getBoundsRect();
+      var y = this.calc.getCorner() === "bottom" ? rect.height : 0;
+      if (pos.x > 0) this.animateFlippingTo(pos, { x: rect.pageWidth, y: y }, false);
+      else this.animateFlippingTo(pos, { x: -rect.pageWidth, y: y }, true);
     };
+    pageFlip.on("changeState", function (e) {
+      if (e.data === "read" && reverseDrag) {
+        reverseDrag = null;
+        onTurned(pageFlip.getCurrentPageIndex());
+      }
+    });
+
+    // A tap on the left half of the page goes back with the same curl.
+    var click = flip.flip.bind(flip);
+    flip.flip = function (point) {
+      if (isSingle() && !inNativePrev) {
+        var book = this.render.convertToBook(point), rect = this.getBoundsRect();
+        if (this.getState() === "read" && this.getDirectionByPoint(book) === 1) {
+          return this.flipPrev(book.y >= rect.height / 2 ? "bottom" : "top");
+        }
+      }
+      return click(point);
+    };
+  })();
+
+  // In single-page mode StPageFlip draws the folded-over part of a soft
+  // page with a copy of that same page, so its content would show on the
+  // back of the sheet. Mark the copy so CSS draws it as plain white paper,
+  // like turning a sheet printed on one side. (The spread draws real
+  // back pages and makes no copy.)
+  (function singleSidedSheets() {
+    for (var i = 0; i < pageFlip.getPageCount(); i++) {
+      (function (page) {
+        if (!page || !page.newTemporaryCopy) return;
+        var original = page.newTemporaryCopy.bind(page);
+        page.newTemporaryCopy = function () {
+          var copy = original();
+          if (copy !== page && page.copiedElement) page.copiedElement.classList.add("is-sheet-back");
+          return copy;
+        };
+      })(pageFlip.getPage(i));
+    }
   })();
 
   // Jump to any page (contents, thumbnails, scrubber). Neighbouring pages
@@ -577,8 +602,9 @@
     if (e.target === scrubber) return;
     if (e.key === "ArrowRight") { pageFlip.flipNext("top"); }
     else if (e.key === "ArrowLeft") { pageFlip.flipPrev("bottom"); }
-    else if (e.key === "+" || e.key === "=") setZoom(zoomLevel * 1.2);
-    else if (e.key === "-") setZoom(zoomLevel / 1.2);
+    else if (e.key === "+" || e.key === "=") setZoom(zoomLevel * 1.25);
+    else if (e.key === "-") setZoom(zoomLevel / 1.25);
+    else if (e.key === "0") resetZoom();
     else if (e.key.toLowerCase() === "f") document.getElementById("fullscreenButton").click();
     else if (e.key === "Escape") closeToc();
   });
@@ -586,20 +612,187 @@
   /* ============================================================
      ZOOM
      ============================================================ */
+  // Zoom with the +/- buttons and keys, or pinch on touch screens (ported
+  // from the horizontal flipbook): two fingers zoom around the point
+  // between them, one finger pans a zoomed page, a double tap returns to
+  // fit. While zoomed, the page cannot be turned by touch or click, so a
+  // pan never flips a page; turning a page returns to fit.
   var zoomReadout = document.getElementById("zoomReadout");
   var zoomOutButton = document.getElementById("zoomOut");
   var zoomInButton = document.getElementById("zoomIn");
+  var bookFrame = document.getElementById("bookFrame");
+  var MIN_ZOOM = 1, MAX_ZOOM = 3;
+  var zoomAnim = 0;
 
-  function setZoom(z) {
-    zoomLevel = Math.max(0.9, Math.min(1.6, z));
-    zoomReadout.textContent = Math.round(zoomLevel * 100) + "%";
-    zoomOutButton.disabled = zoomLevel <= 0.91;
-    zoomInButton.disabled = zoomLevel >= 1.59;
-    applyBookTransform();
+  // the book's untransformed centre on screen
+  function zoomCentre() {
+    var r = bookEl.getBoundingClientRect();
+    return { x: r.left + r.width / 2 - pan.x, y: r.top + r.height / 2 - pan.y };
+  }
+  // how far a page zoomed to z may move: it may fill the screen above the
+  // toolbar; bigger than that, its edges stay outside the view
+  function zoomLimits(z) {
+    var c = zoomCentre();
+    var bar = toolbarEl.getBoundingClientRect();
+    var view = { left: 0, right: document.documentElement.clientWidth, top: 0, bottom: Math.min(window.innerHeight, bar.top) };
+    var visibleW = isSingle() || pageFlip.getCurrentPageIndex() === 0 || pageFlip.getCurrentPageIndex() === PAGES.length - 1
+      ? bookEl.offsetWidth / (isSingle() ? 1 : 2) : bookEl.offsetWidth;
+    var hw = visibleW * z / 2, hh = bookEl.offsetHeight * z / 2;
+    var a = view.right - c.x - hw, b = view.left - c.x + hw, p = view.bottom - c.y - hh, q = view.top - c.y + hh;
+    return { x: [Math.min(a, b), Math.max(a, b)], y: [Math.min(p, q), Math.max(p, q)] };
+  }
+  function rubberAmount(d, size) { return (1 - 1 / (d * 0.55 / size + 1)) * size; }
+  function rubber(v, lo, hi, size) {
+    if (v < lo) return lo - rubberAmount(lo - v, size);
+    if (v > hi) return hi + rubberAmount(v - hi, size);
+    return v;
   }
 
-  zoomInButton.addEventListener("click", function () { setZoom(zoomLevel * 1.2); });
-  zoomOutButton.addEventListener("click", function () { setZoom(zoomLevel / 1.2); });
+  // draw a zoom + pan directly
+  function showZoom(z, x, y) {
+    zoomLevel = z; pan.x = x; pan.y = y;
+    var zoomed = z > 1.001;
+    bookFrame.classList.toggle("is-zoomed", zoomed);
+    document.getElementById("bookWrap").classList.toggle("is-zoomed", zoomed);
+    bookEl.style.pointerEvents = zoomed ? "none" : ""; // no page turns while zoomed
+    zoomReadout.textContent = Math.round(z * 100) + "%";
+    zoomOutButton.disabled = !zoomed;
+    zoomInButton.disabled = z >= MAX_ZOOM - 0.001;
+    applyBookTransform();
+  }
+  // ease to a zoom + pan, kept inside the limits
+  var REDUCED = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  function settleZoom(z, x, y, ms) {
+    cancelAnimationFrame(zoomAnim); zoomAnim = 0;
+    z = clamp(z, MIN_ZOOM, MAX_ZOOM);
+    zoomTarget = z;
+    if (z <= 1.001) { x = 0; y = 0; }
+    else {
+      var l = zoomLimits(z);
+      x = clamp(x, l.x[0], l.x[1]); y = clamp(y, l.y[0], l.y[1]);
+    }
+    if (REDUCED || ms === 0) { showZoom(z, x, y); return; }
+    var from = { z: zoomLevel, x: pan.x, y: pan.y }, t0 = performance.now(), dur = ms || 300;
+    (function step(now) {
+      var k = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - k, 3);
+      showZoom(from.z + (z - from.z) * e, from.x + (x - from.x) * e, from.y + (y - from.y) * e);
+      if (k < 1) zoomAnim = requestAnimationFrame(step);
+      else zoomAnim = 0;
+    })(t0);
+  }
+  // buttons and keys zoom around the centre of the view
+  var zoomTarget = 1; // where button/key zooms are heading, so quick presses add up
+  function setZoom(z) {
+    // z is relative to the current zoom; build on where a running zoom is heading
+    var nz = clamp(z * (zoomTarget / zoomLevel), MIN_ZOOM, MAX_ZOOM), k = nz / zoomLevel;
+    settleZoom(nz, pan.x * k, pan.y * k, 220);
+  }
+  function resetZoom() { if (zoomLevel > 1.001 || pan.x || pan.y) settleZoom(1, 0, 0, 0); }
+
+  // a page turn always starts at fit
+  pageFlip.on("changeState", function (e) { if (e.data === "flipping") resetZoom(); });
+
+  (function pinchZoom() {
+    var gesture = null, lastTap = { t: 0, x: 0, y: 0 };
+    var flipUI = pageFlip.getUI ? pageFlip.getUI() : pageFlip.ui;
+
+    function points(t) {
+      var a = t[0], b = t[1];
+      return { x: (a.clientX + b.clientX) / 2, y: (a.clientY + b.clientY) / 2, d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) };
+    }
+    // a finger may already have started a page turn: cancel it before the pinch takes over
+    function stopTurn() {
+      if (flipUI) flipUI.touchPoint = null;
+      pageFlip.isUserTouch = false;
+      var flip = pageFlip.getFlipController();
+      if (flip.getState() !== "read" && flip.getState() !== "flipping") flip.stopMove();
+    }
+    function onBook(e) {
+      return bookFrame.contains(e.target) ||
+        (zoomLevel > 1.001 && !toolbarEl.contains(e.target) && !e.target.closest(".page-arrow, .toc-panel"));
+    }
+
+    // capture on window: runs before StPageFlip's own touch handlers
+    window.addEventListener("touchstart", function (e) {
+      if (!gesture && !onBook(e)) return;
+      if (e.touches.length >= 2) {
+        stopTurn(); cancelAnimationFrame(zoomAnim);
+        var p = points(e.touches), c = zoomCentre();
+        // the page point under the fingers, in unzoomed page space
+        gesture = { type: "pinch", d0: p.d, z0: zoomLevel, px: (p.x - c.x - pan.x) / zoomLevel, py: (p.y - c.y - pan.y) / zoomLevel, c: c };
+        e.stopPropagation(); e.preventDefault();
+        return;
+      }
+      if (zoomLevel > 1.001 && e.touches.length === 1) {
+        cancelAnimationFrame(zoomAnim);
+        var t = e.touches[0];
+        gesture = { type: "pan", sx: t.clientX - pan.x, sy: t.clientY - pan.y, lx: t.clientX, ly: t.clientY, moved: 0 };
+        e.stopPropagation(); e.preventDefault();
+      }
+    }, { capture: true, passive: false });
+
+    window.addEventListener("touchmove", function (e) {
+      if (!gesture) return;
+      e.stopPropagation(); e.preventDefault();
+      if (gesture.type === "pinch" && e.touches.length >= 2) {
+        var p = points(e.touches), raw = gesture.z0 * p.d / gesture.d0;
+        var z = raw < MIN_ZOOM ? MIN_ZOOM - rubberAmount(MIN_ZOOM - raw, 0.35) : raw > MAX_ZOOM ? MAX_ZOOM + rubberAmount(raw - MAX_ZOOM, 0.6) : raw;
+        showZoom(z, p.x - gesture.c.x - z * gesture.px, p.y - gesture.c.y - z * gesture.py);
+      } else if (gesture.type === "pan" && e.touches.length === 1) {
+        var t = e.touches[0];
+        gesture.moved += Math.abs(t.clientX - gesture.lx) + Math.abs(t.clientY - gesture.ly);
+        gesture.lx = t.clientX; gesture.ly = t.clientY;
+        var l = zoomLimits(zoomLevel);
+        showZoom(zoomLevel, rubber(t.clientX - gesture.sx, l.x[0], l.x[1], 90), rubber(t.clientY - gesture.sy, l.y[0], l.y[1], 90));
+      }
+    }, { capture: true, passive: false });
+
+    function end(e) {
+      if (!gesture) return;
+      e.stopPropagation();
+      if (gesture.type === "pinch") {
+        if (e.touches.length === 1 && zoomLevel > 1.001) { // one finger stays down: keep panning with it
+          var t = e.touches[0];
+          gesture = { type: "pan", sx: t.clientX - pan.x, sy: t.clientY - pan.y, lx: t.clientX, ly: t.clientY, moved: 99 };
+          return;
+        }
+        if (e.touches.length) return;
+        gesture = null;
+        settleZoom(zoomLevel < 1.05 ? 1 : zoomLevel, pan.x, pan.y, 280); // a little zoom is no zoom
+        return;
+      }
+      if (e.touches.length) return;
+      var g = gesture; gesture = null;
+      if (g.moved < 8) { // a tap; two quick taps return to fit
+        var now = Date.now();
+        if (now - lastTap.t < 320 && Math.abs(g.lx - lastTap.x) < 30 && Math.abs(g.ly - lastTap.y) < 30) { lastTap.t = 0; settleZoom(1, 0, 0, 300); }
+        else lastTap = { t: now, x: g.lx, y: g.ly };
+        return;
+      }
+      settleZoom(zoomLevel, pan.x, pan.y, 240);
+    }
+    window.addEventListener("touchend", end, { capture: true });
+    window.addEventListener("touchcancel", end, { capture: true });
+
+    // mouse: drag a zoomed page to pan, double-click returns to fit
+    var drag = null;
+    bookFrame.addEventListener("pointerdown", function (e) {
+      if (e.pointerType !== "mouse" || zoomLevel <= 1.001) return;
+      drag = { sx: e.clientX - pan.x, sy: e.clientY - pan.y };
+      bookFrame.setPointerCapture(e.pointerId);
+    });
+    bookFrame.addEventListener("pointermove", function (e) {
+      if (!drag) return;
+      var l = zoomLimits(zoomLevel);
+      showZoom(zoomLevel, clamp(e.clientX - drag.sx, l.x[0], l.x[1]), clamp(e.clientY - drag.sy, l.y[0], l.y[1]));
+    });
+    bookFrame.addEventListener("pointerup", function () { drag = null; });
+    bookFrame.addEventListener("dblclick", function () { if (zoomLevel > 1.001) settleZoom(1, 0, 0, 300); });
+  })();
+
+  zoomInButton.addEventListener("click", function () { setZoom(zoomLevel * 1.25); });
+  zoomOutButton.addEventListener("click", function () { setZoom(zoomLevel / 1.25); });
+  showZoom(1, 0, 0);
 
   /* ============================================================
      FULLSCREEN

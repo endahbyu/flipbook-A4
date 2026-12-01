@@ -69,8 +69,11 @@ If the PDF changes, update the numbers there.
 - Control bar: thumbnails · contents · prev · page scrubber (with preview) · next · zoom · sound · fullscreen
 - Page-turn sound (`assets/sounds/page-turn.mp3`), mute setting remembered per browser
 - Simple fullscreen: only the book and the control bar (on iPhone, where Safari has no element fullscreen, the reader covers the screen itself)
-- Phones: book sized to the real free space; the page being read always moves: next curls it away to the left, previous curls it away to the right (mirrored forward curl), the neighbouring page underneath
-- Responsive: 1 page on phones (≤ 760px), 2-page spread on tablet + desktop
+- Phones held upright: 1 page, printed on one side (the back of a turning sheet is plain paper); previous page plays the forward curl backwards
+- Phones held sideways: 2-page spread with the real book turn, like desktop
+- Pinch to zoom on touch screens (one finger pans, double tap returns to fit); +/− buttons, keys and drag-to-pan on desktop
+- Phones: floating control bar and round prev/next arrows over the page edges
+- Responsive: 1 page on upright phones, 2-page spread on sideways phones, tablets and desktop
 - Soft, realistic shadows: drop shadow under the book, fold shadow while turning, gutter shading at the spine
 - Front & back cover close on the outside (single page, centered)
 - Contents panel: the report's chapters and sections with page numbers, current section highlighted
