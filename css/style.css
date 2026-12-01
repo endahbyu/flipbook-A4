@@ -12,7 +12,6 @@
   --line: rgba(36, 35, 31, 0.14);
   --accent: #199c99;
   --navy: #102b88;       /* title */
-  --navy-soft: #4055a0;  /* eyebrow above the title */
   --display: "Instrument Serif", "Iowan Old Style", Georgia, serif;
   --body: "Newsreader", "Iowan Old Style", Georgia, serif;
 }
@@ -128,7 +127,7 @@ a{
 
 .hero-eyebrow{
   margin: 0 0 8px;
-  color: var(--navy-soft);
+  color: var(--ink);
   font-family: "Figtree", system-ui, sans-serif;
   font-size: clamp(11px, 1vw, 14px);
   font-weight: 600;
