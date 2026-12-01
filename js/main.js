@@ -86,6 +86,7 @@
 
   // keep in sync with the phone media query in style.css
   var COMPACT_MQ = "(max-width: 640px), (max-height: 500px) and (pointer: coarse)";
+  var IMMERSIVE_MQ = "(max-height: 500px) and (orientation: landscape) and (pointer: coarse)";
   var SINGLE_MQ = "(max-width: 760px) and (orientation: portrait)";
   var heroCopy = document.querySelector(".hero-copy");
   var heroEl = document.getElementById("flipbook");
@@ -107,13 +108,11 @@
     var fs = isFullscreen();
     // 1 page on phones held upright; a 2-page spread on phones held
     // sideways, tablets and desktop
-    var isMobile = window.matchMedia(SINGLE_MQ).matches;
-    var compact = window.matchMedia(COMPACT_MQ).matches;
+    var single = window.matchMedia(SINGLE_MQ).matches;
     var wrap = document.getElementById("bookWrap");
 
-    // the floating toolbar (phones) sits over the bottom of the screen:
-    // keep the book clear of it
-    // (style.css pads the bottom of the page by the toolbar's height)
+    // Phones held sideways float the toolbar (only its menu button shows),
+    // so it takes no height; elsewhere it sits under the book.
     var floating = getComputedStyle(toolbarEl).position === "fixed";
     var chromeH = floating ? 0 : toolbarEl.offsetHeight + px(wrap, "rowGap");
     if (fs) {
@@ -122,25 +121,20 @@
       chromeH += heroCopy.offsetHeight + px(heroCopy, "marginBottom") +
         px(heroEl, "paddingTop") + px(heroEl, "paddingBottom");
     }
-    var maxH = Math.max(240, vh - chromeH);
+    var maxH = Math.max(200, vh - chromeH);
 
-    var pageW, pageH;
-    if (isMobile) {
-      // phones: no side arrows (tap/swipe or the toolbar turn pages)
-      pageW = vw - 24;
-    } else {
-      // phones float their arrows over the page; elsewhere they sit beside it
-      var arrows = compact ? 0 : 2 * clamp(vw * 0.05, 44, 72);
-      pageW = (vw - arrows - (compact ? 16 : 32)) / 2;
-      pageW = Math.min(pageW, fs ? 1000 : 640);
-    }
-    pageH = pageW / PAGE_RATIO;
+    // the prev/next arrows sit beside the book (hidden on upright phones)
+    var arrows = 2 * (document.getElementById("prevButton").offsetWidth || 0);
+    var side = vw - arrows - (arrows ? 16 : 24);
+    var pageW = single ? side : Math.min(side / 2, fs ? 1000 : 640);
+    var pageH = pageW / PAGE_RATIO;
     if (pageH > maxH) {
       pageH = maxH;
       pageW = pageH * PAGE_RATIO;
     }
-    return { width: Math.round(pageW), height: Math.round(pageH), single: isMobile };
+    return { width: Math.round(pageW), height: Math.round(pageH), single: single };
   }
+
 
   (function initSize() {
     var s = computePageSize();
@@ -659,6 +653,44 @@
     zoomOutButton.disabled = !zoomed;
     zoomInButton.disabled = z >= MAX_ZOOM - 0.001;
     applyBookTransform();
+    sharpen(z);
+  }
+
+  // Zoomed past 130%, the visible page(s) swap to the high-resolution
+  // scans in assets/img/hd/ (loaded only then); back at fit they return
+  // to the normal images so memory stays low.
+  var sharpened = [];
+  function hdSrc(src) { return src.replace("assets/img/", "assets/img/hd/"); }
+  function visibleIndices() {
+    var idx = pageFlip.getCurrentPageIndex();
+    if (isSingle() || idx === 0 || idx === PAGES.length - 1) return [idx];
+    return [idx, idx + 1];
+  }
+  function unsharpen() {
+    sharpened.forEach(function (img) {
+      if (img.dataset.normalSrc) { img.src = img.dataset.normalSrc; delete img.dataset.normalSrc; }
+      delete img.dataset.hdPending;
+    });
+    sharpened = [];
+  }
+  function sharpen(z) {
+    if (z <= 1.001) { if (sharpened.length) unsharpen(); return; }
+    if (z < 1.3) return;
+    visibleIndices().forEach(function (i) {
+      var node = pageNodes[i], page = PAGES[i];
+      var img = node && node.querySelector("img");
+      if (!img || !page || !page.src || img.dataset.normalSrc || img.dataset.hdPending) return;
+      img.dataset.hdPending = "1";
+      sharpened.push(img);
+      var hd = new Image();
+      hd.onload = function () {
+        if (!img.dataset.hdPending) return; // zoomed back out meanwhile
+        delete img.dataset.hdPending;
+        img.dataset.normalSrc = img.src;
+        img.src = hd.src;
+      };
+      hd.src = hdSrc(page.src);
+    });
   }
   // ease to a zoom + pan, kept inside the limits
   var REDUCED = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -793,6 +825,88 @@
   zoomInButton.addEventListener("click", function () { setZoom(zoomLevel * 1.25); });
   zoomOutButton.addEventListener("click", function () { setZoom(zoomLevel / 1.25); });
   showZoom(1, 0, 0);
+
+  /* ============================================================
+     PHONE CONTROLS (as in the horizontal flipbook)
+     Upright phones: a slim pill with prev / scrubber / page / next and a
+     round menu button beside it; thumbnails, contents, sound and full
+     screen move into the menu, which opens upward.
+     Phones held sideways: the pill hides (arrows beside the page and
+     swipes turn pages) and only the menu button floats, bottom right.
+     Wider screens put every control back in the toolbar.
+     ============================================================ */
+  (function phoneControls() {
+    var menuBtn = document.getElementById("menuButton");
+    var menu = document.getElementById("controlsMenu");
+    var compactQuery = window.matchMedia(COMPACT_MQ);
+    var immersiveQuery = window.matchMedia(IMMERSIVE_MQ);
+    var MENU_ITEMS = ["#thumbsButton", "#tocButton", "#soundToggle", "#fullscreenButton"];
+    var items = MENU_ITEMS.map(function (sel) {
+      var el = document.querySelector(sel);
+      var marker = document.createComment(sel); // where it lives in the desktop toolbar
+      el.parentNode.insertBefore(marker, el);
+      return { el: el, marker: marker };
+    });
+
+    var MENU_EXIT_MS = 220, hideTimer = null, lastInputKeyboard = false;
+    document.addEventListener("keydown", function () { lastInputKeyboard = true; }, true);
+    document.addEventListener("pointerdown", function () { lastInputKeyboard = false; }, true);
+
+    function isOpen() { return menu.classList.contains("is-open"); }
+    function openMenu() {
+      clearTimeout(hideTimer);
+      var n = menu.children.length;
+      Array.prototype.forEach.call(menu.children, function (el, i) {
+        el.style.setProperty("--i", i);
+        el.style.setProperty("--n", n);
+      });
+      menu.hidden = false;
+      menuBtn.setAttribute("aria-expanded", "true");
+      menuBtn.setAttribute("aria-label", "Close options");
+      requestAnimationFrame(function () { menu.classList.add("is-open"); });
+      // keyboard users get focus moved in; on touch it would only paint a ring
+      if (lastInputKeyboard) {
+        var first = menu.querySelector("button:not([hidden])");
+        if (first) first.focus({ preventScroll: true });
+      }
+    }
+    function closeMenu(returnFocus) {
+      if (!isOpen()) return;
+      menu.classList.remove("is-open");
+      menuBtn.setAttribute("aria-expanded", "false");
+      menuBtn.setAttribute("aria-label", "More options");
+      hideTimer = setTimeout(function () { menu.hidden = true; }, MENU_EXIT_MS);
+      if (returnFocus && lastInputKeyboard) menuBtn.focus();
+    }
+
+    function apply() {
+      var compact = compactQuery.matches, immersive = immersiveQuery.matches;
+      document.body.classList.toggle("controls-compact", compact);
+      document.body.classList.toggle("controls-immersive", immersive);
+      items.forEach(function (it) { it.marker.parentNode.insertBefore(it.el, it.marker.nextSibling); });
+      if (compact) items.forEach(function (it) { menu.appendChild(it.el); });
+      else closeMenu(false);
+      resizeBook();
+    }
+    [compactQuery, immersiveQuery].forEach(function (q) {
+      if (q.addEventListener) q.addEventListener("change", apply);
+      else q.addListener(apply);
+    });
+    apply();
+
+    menuBtn.addEventListener("click", function () { isOpen() ? closeMenu(true) : openMenu(); });
+    // picking an item closes the menu (the sound toggle stays open so its state shows)
+    menu.addEventListener("click", function (e) {
+      var btn = e.target.closest("button");
+      if (btn && btn.id !== "soundToggle") closeMenu(false);
+    });
+    menu.addEventListener("keydown", function (e) {
+      if (e.key === "Escape") { e.stopPropagation(); closeMenu(true); }
+    });
+    document.addEventListener("pointerdown", function (e) {
+      if (isOpen() && !menu.contains(e.target) && !menuBtn.contains(e.target)) closeMenu(false);
+    });
+  })();
 
   /* ============================================================
      FULLSCREEN

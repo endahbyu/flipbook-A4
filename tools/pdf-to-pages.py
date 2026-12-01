@@ -3,14 +3,19 @@
 
 Usage:
     python3 tools/pdf-to-pages.py path/to/report.pdf
+    python3 tools/pdf-to-pages.py path/to/report.pdf --only hd,thumbs
 
-PDF page 1          -> assets/img/cover-front.webp
-PDF pages 2..last   -> assets/img/page-001.webp, page-002.webp, ...
-Every page also gets a small thumbnail in assets/img/thumbs/.
-The back cover (assets/img/cover-back.webp) is not in the PDF and is kept.
+Each PDF page is rendered once at 300 dpi and saved three ways:
+    assets/img/hd/      2481 px wide, loaded only while a page is zoomed in
+    assets/img/         1489 px wide (~180 dpi), the pages you read
+    assets/img/thumbs/   640 px wide, contents panel + scrubber preview
+PDF page 1 becomes cover-front.webp, PDF pages 2..last page-001.webp, ...
+The back cover (assets/img/cover-back.webp) is not in the PDF and is kept;
+its hd/thumb copies are made from assets/img/hd/cover-back.webp if present.
 
 Needs: pdftoppm (poppler-utils) and Pillow (pip install pillow).
 """
+import argparse
 import subprocess
 import sys
 import tempfile
@@ -21,10 +26,11 @@ from PIL import Image
 
 ROOT = Path(__file__).resolve().parent.parent
 IMG = ROOT / "assets" / "img"
-THUMBS = IMG / "thumbs"
-DPI = "180"          # ~1490 x 2105 px for A4: sharp text, ~200-300 KB per page
-QUALITY = 80
-THUMB_BOX = (400, 566)
+OUT = {
+    "hd": (IMG / "hd", 2481, 70),
+    "pages": (IMG, 1489, 80),
+    "thumbs": (IMG / "thumbs", 640, 72),
+}
 
 
 def page_count(pdf: Path) -> int:
@@ -32,34 +38,47 @@ def page_count(pdf: Path) -> int:
     return int(next(l for l in info.splitlines() if l.startswith("Pages:")).split()[1])
 
 
-def convert(pdf: Path, n: int, tmp: Path) -> None:
+def save_all(im: Image.Image, name: str, kinds) -> None:
+    for kind in kinds:
+        folder, width, quality = OUT[kind]
+        out = im if im.width <= width else im.resize((width, round(im.height * width / im.width)), Image.LANCZOS)
+        out.save(folder / name, quality=quality, method=6)
+
+
+def convert(pdf: Path, n: int, tmp: Path, kinds) -> None:
     base = tmp / f"p{n}"
-    subprocess.run(["pdftoppm", "-r", DPI, "-f", str(n), "-l", str(n), "-singlefile", "-png", str(pdf), str(base)], check=True)
+    subprocess.run(["pdftoppm", "-r", "300", "-f", str(n), "-l", str(n), "-singlefile", "-png", str(pdf), str(base)], check=True)
     png = base.with_suffix(".png")
-    im = Image.open(png).convert("RGB")
     name = "cover-front.webp" if n == 1 else f"page-{n - 1:03d}.webp"
-    im.save(IMG / name, quality=QUALITY, method=6)
-    im.thumbnail(THUMB_BOX)
-    im.save(THUMBS / name, quality=72, method=6)
+    save_all(Image.open(png).convert("RGB"), name, kinds)
     png.unlink()
 
 
 def main() -> None:
-    if len(sys.argv) != 2:
-        raise SystemExit(__doc__)
-    pdf = Path(sys.argv[1]).resolve()
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("pdf")
+    ap.add_argument("--only", default="hd,pages,thumbs", help="comma list of: hd, pages, thumbs")
+    args = ap.parse_args()
+    kinds = [k.strip() for k in args.only.split(",") if k.strip()]
+    for k in kinds:
+        if k not in OUT:
+            raise SystemExit(f"unknown kind: {k}")
+        OUT[k][0].mkdir(parents=True, exist_ok=True)
+        for old in OUT[k][0].glob("page-*.webp"):
+            old.unlink()
+
+    pdf = Path(args.pdf).resolve()
     total = page_count(pdf)
-    THUMBS.mkdir(parents=True, exist_ok=True)
-    for old in list(IMG.glob("page-*.webp")) + list(THUMBS.glob("page-*.webp")):
-        old.unlink()
     with tempfile.TemporaryDirectory() as tmp, ThreadPoolExecutor() as pool:
-        list(pool.map(lambda n: convert(pdf, n, Path(tmp)), range(1, total + 1)))
-    back = IMG / "cover-back.webp"
-    if back.exists():
-        im = Image.open(back).convert("RGB")
-        im.thumbnail(THUMB_BOX)
-        im.save(THUMBS / "cover-back.webp", quality=72, method=6)
-    print(f"Converted {total} PDF pages (1 cover + {total - 1} content pages).")
+        list(pool.map(lambda n: convert(pdf, n, Path(tmp), kinds), range(1, total + 1)))
+
+    # back cover: best source available
+    src = IMG / "hd" / "cover-back.webp"
+    if not src.exists():
+        src = IMG / "cover-back.webp"
+    if src.exists():
+        save_all(Image.open(src).convert("RGB"), "cover-back.webp", [k for k in kinds if k != "pages"])
+    print(f"Converted {total} PDF pages ({', '.join(kinds)}).")
     subprocess.run([sys.executable, str(ROOT / "tools" / "scan-pages.py")], check=True)
 
 

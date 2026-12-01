@@ -18,7 +18,7 @@ mcmc-flipbook/
 │   └── vendor/
 │       └── page-flip.browser.js   # StPageFlip library (v2.0.7, MIT)
 ├── tools/
-│   ├── pdf-to-pages.py        # converts the report PDF into page images + thumbnails
+│   ├── pdf-to-pages.py        # converts the report PDF into hd / page / thumbnail images
 │   └── scan-pages.py          # scans assets/img/ and regenerates js/pages.js
 └── assets/
     ├── img/                   # covers + content pages
@@ -43,7 +43,10 @@ back cover always closes over empty space.
 python3 tools/pdf-to-pages.py path/to/MCMC-Industry-Performance-Report-2025.pdf
 ```
 PDF page 1 becomes the front cover, every other PDF page becomes a content page
-(`page-001.webp`, …, 180 dpi WebP) with a thumbnail in `assets/img/thumbs/`.
+(`page-001.webp`, …). Each page is saved three ways: `assets/img/hd/` (300 dpi,
+loaded only while zoomed in), `assets/img/` (1489 px, the pages you read) and
+`assets/img/thumbs/` (640 px, contents panel and scrubber preview).
+`--only hd,thumbs` regenerates just some of them.
 The back cover (`cover-back.webp`) is not in the PDF and is kept as is.
 Needs `pdftoppm` (poppler-utils) and Pillow.
 
@@ -72,7 +75,9 @@ If the PDF changes, update the numbers there.
 - Phones held upright: 1 page, printed on one side (the back of a turning sheet is plain paper); previous page plays the forward curl backwards
 - Phones held sideways: 2-page spread with the real book turn, like desktop
 - Pinch to zoom on touch screens (one finger pans, double tap returns to fit); +/− buttons, keys and drag-to-pan on desktop
-- Phones: floating control bar and round prev/next arrows over the page edges
+- Phones held upright: a slim bar (prev / scrubber / page / next) plus a round menu button for thumbnails, contents, sound and full screen
+- Phones held sideways: arrows beside the page and a floating menu button
+- High-resolution scans swap in while zoomed past 130%
 - Responsive: 1 page on upright phones, 2-page spread on sideways phones, tablets and desktop
 - Soft, realistic shadows: drop shadow under the book, fold shadow while turning, gutter shading at the spine
 - Front & back cover close on the outside (single page, centered)

@@ -152,47 +152,42 @@ a{
 .book-frame.is-zoomed{ cursor: grab; touch-action: none; }
 .book-frame.is-zoomed:active{ cursor: grabbing; }
 
+/* prev / next beside the book (as in the horizontal flipbook): a plain
+   chevron, no background */
 .page-arrow{
-  flex: 0 0 clamp(28px, 5vw, 72px);
-  width: clamp(28px, 5vw, 72px);
-  height: 74px;
-  padding: 10px;
+  flex: 0 0 clamp(44px, 6vw, 80px);
+  height: 88px;
+  padding: 0;
+  display: grid;
+  place-items: center;
   border: 0;
   background: transparent;
-  color: var(--ink-faint);
+  color: var(--navy);
+  opacity: 0.55;
   cursor: pointer;
-  transition: color 180ms ease, transform 180ms ease;
+  transition: opacity 160ms ease;
   z-index: 20;
 }
-
 .page-arrow svg{
-  width: 12px;
-  height: 48px;
-  overflow: visible;
-}
-
-.page-arrow path{
+  width: 28px;
+  height: 28px;
   fill: none;
   stroke: currentColor;
-  stroke-width: 1.15;
+  stroke-width: 1.5;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-
+.page-arrow:hover{ opacity: 1; }
+.page-arrow:disabled{ opacity: 0.15; cursor: default; }
 .page-arrow:focus-visible{
   outline: 2px solid var(--navy);
   outline-offset: 2px;
-  border-radius: 999px;
-}
-
-.page-arrow:hover{
-  color: var(--ink);
-  transform: scale(1.08);
+  border-radius: 8px;
 }
 
 .book-frame{
   position: relative;
-  flex: 1 1 auto;
+  flex: 0 1 auto;
   min-width: 0;
   display: flex;
   align-items: center;
@@ -393,10 +388,10 @@ a{
 #pageScrubber::-webkit-slider-runnable-track{
   height: 3px;
   border-radius: 2px;
-  background: linear-gradient(var(--ink), var(--ink)) 0 0 / var(--progress, 0%) 100% no-repeat, var(--line);
+  background: linear-gradient(var(--navy), var(--navy)) 0 0 / var(--progress, 0%) 100% no-repeat, var(--line);
 }
 #pageScrubber::-moz-range-track{ height: 3px; border-radius: 2px; background: var(--line); }
-#pageScrubber::-moz-range-progress{ height: 3px; border-radius: 2px; background: var(--ink); }
+#pageScrubber::-moz-range-progress{ height: 3px; border-radius: 2px; background: var(--navy); }
 #pageScrubber::-webkit-slider-thumb{
   -webkit-appearance: none;
   width: 14px;
@@ -404,14 +399,14 @@ a{
   margin-top: -5.5px;
   border: 2px solid var(--paper-light);
   border-radius: 50%;
-  background: var(--ink);
+  background: var(--navy);
 }
 #pageScrubber::-moz-range-thumb{
   width: 10px;
   height: 10px;
   border: 2px solid var(--paper-light);
   border-radius: 50%;
-  background: var(--ink);
+  background: var(--navy);
 }
 
 .page-readout{
@@ -782,60 +777,177 @@ html.is-pseudo-fullscreen body{
 
 /* small screens: keep only prev · page · next and the essentials */
 /* ============================================================
-   PHONES (upright, or sideways with a short screen)
-   Floating control bar, round prev/next arrows over the page edges,
-   pinch to zoom instead of the +/- buttons.
-   Keep this query in sync with COMPACT_MQ in main.js.
+   PHONE CONTROLS (body classes set by phoneControls in main.js)
+   Upright: a slim pill (prev / scrubber / page / next) with a round
+   menu button beside it; the menu opens upward as white pills.
+   Sideways: only the menu button, floating bottom right.
    ============================================================ */
-@media (max-width: 640px), (max-height: 500px) and (pointer: coarse){
-  .toolbar{
-    position: fixed;
-    left: 50%;
-    bottom: calc(12px + env(safe-area-inset-bottom, 0px));
-    z-index: 60;
-    padding: 2px;
-    gap: 0;
-    transform: translateX(-50%);
-    box-shadow: 0 12px 32px rgba(16, 24, 40, 0.16), 0 2px 6px rgba(16, 24, 40, 0.08);
-  }
-  .toolbar button{ width: 44px; height: 44px; } /* 44px touch targets */
-  /* room under the book for the floating toolbar: 50px bar + 12px gap + 12px offset */
-  .hero{ padding-bottom: calc(74px + env(safe-area-inset-bottom, 0px)) !important; }
-  .book-wrap:fullscreen,
-  .is-pseudo-fullscreen .book-wrap{ padding-bottom: calc(74px + env(safe-area-inset-bottom, 0px)); }
-  #pageScrubber,
-  #zoomOut, #zoomIn, #zoomReadout,
-  .toolbar-separator:nth-of-type(2){ display: none; }
+.control-label{ display: none; }
+.toolbar .menu-toggle,
+.toolbar .controls-menu{ display: none; }
 
-  /* round arrows floating over the page edges */
-  .stage{ position: relative; }
-  .page-arrow{
-    position: absolute;
-    top: 50%;
-    z-index: 30;
-    display: grid;
-    place-items: center;
-    width: 44px;
-    height: 44px;
-    padding: 0;
-    border: 1px solid var(--line);
-    border-radius: 50%;
-    background: rgba(255, 255, 255, 0.88);
-    color: var(--navy);
-    box-shadow: 0 6px 18px rgba(16, 24, 40, 0.14);
-    backdrop-filter: blur(10px);
-    -webkit-backdrop-filter: blur(10px);
-    transform: translateY(-50%);
-  }
-  .page-arrow.left{ left: 6px; }
-  .page-arrow.right{ right: 6px; }
-  .page-arrow:hover{ transform: translateY(-50%); }
-  .page-arrow:active{ transform: translateY(-50%) scale(0.94); }
-  .page-arrow:disabled{ opacity: 0; pointer-events: none; }
-  .page-arrow svg{ width: 9px; height: 20px; }
-  .page-arrow path{ stroke-width: 2.2; }
-  /* hidden while zoomed in, so they never cover the page being read */
-  .is-zoomed .page-arrow{ opacity: 0; pointer-events: none; }
+.controls-compact .page-arrow{ display: none; }
+.controls-compact .toolbar{
+  --bar-h: 48px;
+  isolation: isolate;
+  width: min(100vw - 32px, 384px);
+  gap: 0;
+  padding: 2px calc(var(--bar-h) + 6px) 2px 6px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  overflow: visible;
+}
+/* the pill is drawn behind prev…next so the menu button sits outside it */
+.controls-compact .toolbar::before{
+  content: "";
+  position: absolute;
+  inset: 0 calc(var(--bar-h) + 6px) 0 0;
+  z-index: -1;
+  border: 1px solid var(--line);
+  border-radius: calc(var(--bar-h) / 2);
+  background: #fff;
+  box-shadow: 0 5px 18px rgba(16, 43, 136, 0.09);
+}
+.controls-compact .toolbar,
+.controls-compact .toolbar *{ -webkit-tap-highlight-color: transparent; }
+.controls-compact .toolbar > .toolbar-separator,
+.controls-compact #zoomOut,
+.controls-compact #zoomIn,
+.controls-compact #zoomReadout{ display: none; }
+.controls-compact .toolbar > button{ width: 44px; height: 44px; color: var(--navy); }
+.controls-compact .scrubber{ flex: 1; min-width: 0; gap: 10px; padding: 0 4px; }
+.controls-compact #pageScrubber{ flex: 1; width: auto; min-width: 0; }
+.controls-compact .page-readout{ min-width: 64px; color: var(--navy); font-size: 14px; font-weight: 500; white-space: nowrap; }
+
+.controls-compact .toolbar .menu-toggle{
+  position: absolute;
+  top: 50%;
+  right: 0;
+  display: inline-grid;
+  place-items: center;
+  width: var(--bar-h);
+  height: var(--bar-h);
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: #fff;
+  color: var(--navy);
+  box-shadow: 0 5px 18px rgba(16, 43, 136, 0.09);
+  transform: translateY(-50%);
+  cursor: pointer;
+  transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.controls-compact .menu-toggle:active{ transform: translateY(-50%) scale(0.95); }
+.controls-compact .menu-toggle svg{
+  width: 20px;
+  height: 20px;
+  overflow: visible;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+}
+.controls-compact .menu-toggle:focus-visible,
+.controls-compact .controls-menu > button:focus-visible{ outline: 2px solid var(--navy); outline-offset: 2px; }
+
+/* hamburger morphs into a close icon */
+.menu-icon__line{
+  transform-box: fill-box;
+  transition: transform 420ms cubic-bezier(0.34, 1.36, 0.64, 1);
+}
+.menu-icon__line--1{ transform-origin: top right; }
+.menu-icon__line--3{ transform-origin: bottom right; }
+.menu-icon__line--2{ transition: opacity 200ms ease-in-out; }
+[aria-expanded="true"] > svg .menu-icon__line--1{ transform: translate(-2.35px, 0.35px) rotate(-45deg); }
+[aria-expanded="true"] > svg .menu-icon__line--2{ opacity: 0; }
+[aria-expanded="true"] > svg .menu-icon__line--3{ transform: translate(-2.35px, -0.35px) rotate(45deg); }
+
+.controls-compact .toolbar .controls-menu{
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 8px);
+  z-index: 25;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  opacity: 0;
+  transform: translateY(6px);
+  transition: opacity 180ms ease-out, transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.controls-compact .toolbar .controls-menu[hidden]{ display: none; }
+.controls-compact .controls-menu.is-open{ opacity: 1; transform: none; }
+.controls-compact .controls-menu > button{
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: auto;
+  height: auto;
+  min-height: 44px;
+  padding: 10px 16px;
+  border: 0;
+  border-radius: 999px;
+  background: #fff;
+  color: var(--ink);
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.13);
+  font: inherit;
+  font-size: 14px;
+  white-space: nowrap;
+  opacity: 0;
+  transform: translateY(8px);
+  /* bottom item first: it sits nearest the button */
+  transition:
+    opacity 200ms ease-out calc((var(--n, 1) - 1 - var(--i, 0)) * 40ms),
+    transform 260ms cubic-bezier(0.22, 1, 0.36, 1) calc((var(--n, 1) - 1 - var(--i, 0)) * 40ms),
+    background-color 160ms ease;
+}
+.controls-compact .controls-menu.is-open > button{ opacity: 1; transform: none; }
+.controls-compact .controls-menu > [hidden]{ display: none; }
+.controls-compact .controls-menu .control-label{ display: inline; }
+.controls-compact .controls-menu svg{
+  flex: none;
+  width: 18px;
+  height: 18px;
+  color: var(--navy);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.controls-compact .controls-menu > [aria-pressed="true"],
+.controls-compact .controls-menu > [aria-expanded="true"]{ background: #e9edfa; }
+.controls-compact .controls-menu > :active{ background: #eef1fa; }
+@media (prefers-reduced-motion: reduce){
+  .menu-icon__line,
+  .controls-compact .controls-menu,
+  .controls-compact .controls-menu > button{ transition: opacity 150ms ease; transform: none; }
+}
+
+/* sideways phones: the page gets the screen; arrows beside it, and only
+   the menu button floats, bottom right inside the safe area */
+.controls-immersive .page-arrow{ display: grid; flex: 0 0 52px; opacity: 0.7; }
+.controls-immersive .toolbar{
+  position: fixed;
+  right: max(16px, env(safe-area-inset-right, 0px));
+  bottom: max(16px, env(safe-area-inset-bottom, 0px));
+  z-index: 60;
+  width: var(--bar-h);
+  height: var(--bar-h);
+  padding: 0;
+}
+.controls-immersive .toolbar::before{ display: none; }
+.controls-immersive .toolbar > :not(#menuButton):not(#controlsMenu){ display: none; }
+
+/* very narrow phones: no room for the scrubber; readout + arrows still navigate */
+@media (max-width: 360px){
+  .controls-compact #pageScrubber{ display: none; }
+  .controls-compact .scrubber{ justify-content: center; }
+}
 }
 
 @media (prefers-reduced-motion: reduce){
