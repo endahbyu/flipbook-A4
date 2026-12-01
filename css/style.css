@@ -1,23 +1,27 @@
-/* Fonts are self-hosted in css/fonts.css (Instrument Serif + Newsreader). */
+/* Fonts are self-hosted in css/fonts.css (Figtree). */
 
 /* ============================================================
    THEME TOKENS
    ============================================================ */
 :root{
-  --paper: #e9e5dc;
-  --paper-light: #f3f0e8;
+  --paper: #f8fafc;       /* page background, same as the horizontal flipbook (slate-50) */
+  --paper-light: #ffffff; /* panels, thumbnail borders */
   --ink: #24231f;
   --ink-soft: rgba(36, 35, 31, 0.56);
   --ink-faint: rgba(36, 35, 31, 0.28);
   --line: rgba(36, 35, 31, 0.14);
-  --accent: #199c99;
+  --accent: #102b88;
   --navy: #102b88;       /* title */
-  --display: "Instrument Serif", "Iowan Old Style", Georgia, serif;
-  --body: "Newsreader", "Iowan Old Style", Georgia, serif;
+  --display: "Figtree", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --body: "Figtree", system-ui, -apple-system, "Segoe UI", sans-serif;
 }
 
 *{
   box-sizing: border-box;
+}
+
+button, input, output, select, textarea{
+  font-family: inherit;
 }
 
 /* ============================================================
@@ -35,7 +39,7 @@ body{
   background: var(--paper);
   color: var(--ink);
   font-family: var(--body);
-  font-weight: 350;
+  font-weight: 400;
   -webkit-font-smoothing: antialiased;
 }
 
@@ -45,9 +49,9 @@ body{
   margin: 76px auto -54px;
   width: min(680px, calc(100% - 30px));
   padding: 12px 16px;
-  border: 1px solid rgba(25, 156, 153, 0.28);
+  border: 1px solid rgba(16, 43, 136, 0.2);
   border-radius: 12px;
-  background: rgba(243, 240, 232, 0.96);
+  background: rgba(255, 255, 255, 0.96);
   color: var(--ink);
   font-size: 14px;
   line-height: 1.4;
@@ -71,31 +75,6 @@ a{
 ::selection{
   background: var(--accent);
   color: white;
-}
-
-/* ============================================================
-   BACKGROUND WASH
-   ============================================================ */
-
-.wash{
-  position: fixed;
-  inset: 0;
-  z-index: -2;
-  pointer-events: none;
-  background:
-    radial-gradient(circle at 18% 22%, rgba(255, 255, 255, 0.74), transparent 32%),
-    radial-gradient(circle at 84% 68%, rgba(25, 156, 153, 0.08), transparent 30%),
-    repeating-linear-gradient(9deg, rgba(48, 42, 31, 0.018) 0 1px, transparent 1px 5px),
-   { var(--paper); }
-}
-
-.wash::after{
-  content: "";
-  position: absolute;
-  inset: 0;
-  opacity: 0.28;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140' viewBox='0 0 140 140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.12'/%3E%3C/svg%3E");
-  mix-blend-mode: multiply;
 }
 
 /* ============================================================
@@ -293,7 +272,7 @@ a{
   padding: 5px;
   border: 1px solid var(--line);
   border-radius: 999px;
-  background: rgba(247, 245, 239, 0.82);
+  background: rgba(255, 255, 255, 0.86);
   backdrop-filter: blur(14px) saturate(1.2);
   -webkit-backdrop-filter: blur(14px) saturate(1.2);
   box-shadow: 0 10px 30px rgba(24, 23, 20, 0.1);
@@ -507,6 +486,11 @@ a{
   transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+/* closed panel: really hidden (display:flex above would override [hidden],
+   leaving its shadow bleeding in from the left edge) */
+.toc-panel[hidden],
+.toc-backdrop[hidden]{ display: none; }
+
 .toc-panel.open{
   transform: translateX(0);
 }
@@ -582,7 +566,7 @@ a{
 
 .toc-list button:hover,
 .toc-list button[aria-current="true"]{
-  background: rgba(25, 156, 153, 0.1);
+  background: rgba(16, 43, 136, 0.08);
 }
 
 .toc-thumb{
@@ -699,7 +683,7 @@ a{
   text-align: center;
 }
 .toc-panel.is-grid .toc-thumb{ width: 100%; height: auto; aspect-ratio: 2481 / 3508; }
-.toc-panel.is-grid .toc-title{ font-family: var(--body); font-size: 12px; color: var(--ink-soft); }
+.toc-panel.is-grid .toc-title{ font-size: 12px; font-weight: 500; color: var(--ink-soft); }
 
 /* ============================================================
    RESPONSIVE

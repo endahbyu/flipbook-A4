@@ -9,7 +9,7 @@ mcmc-flipbook/
 ├── reader.html                # flipbook reader (the actual page-flip)
 ├── css/
 │   ├── style.css              # all styles
-│   └── fonts.css              # self-hosted fonts (Instrument Serif, Newsreader, Figtree)
+│   └── fonts.css              # self-hosted font (Figtree)
 ├── js/
 │   ├── pages.js               # AUTO-GENERATED page manifest (run tools/scan-pages.py)
 │   ├── toc-data.js            # table of contents (chapters + sections, from the PDF)
